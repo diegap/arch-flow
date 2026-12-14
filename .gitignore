@@ -1,0 +1,17 @@
+# Fuentes originales (enunciados, PDFs): se guardan localmente, no se versionan por defecto.
+intake/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# macOS / editores
+.DS_Store
+.idea/
+.vscode/
+
+# Archivos temporales / credenciales
+*.tmp
+.env
+.env.*

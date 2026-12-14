@@ -1,0 +1,177 @@
+{
+  "system": {
+    "id": "notificaciones",
+    "name": "Plataforma de Notificaciones",
+    "description": "Envía correos y SMS a usuarios internos."
+  },
+  "people": [
+    {
+      "id": "usuario",
+      "name": "Usuario interno",
+      "description": "Configura preferencias y recibe notificaciones."
+    }
+  ],
+  "softwareSystems": [
+    {
+      "id": "crm",
+      "name": "CRM",
+      "description": "Sistema externo que sincroniza contactos."
+    },
+    {
+      "id": "proveedor-email",
+      "name": "Proveedor de Email",
+      "description": "Servicio externo de envío de correos."
+    },
+    {
+      "id": "proveedor-sms",
+      "name": "Pasarela SMS",
+      "description": "Servicio externo de envío de SMS."
+    }
+  ],
+  "containers": [
+    {
+      "id": "portal",
+      "name": "Portal de Preferencias",
+      "technology": "React",
+      "description": "Interfaz web para configurar preferencias."
+    },
+    {
+      "id": "api",
+      "name": "API de Notificaciones",
+      "technology": "Python / FastAPI",
+      "description": "Expone preferencias y orquesta envíos."
+    },
+    {
+      "id": "worker",
+      "name": "Worker de Envío",
+      "technology": "Python / Celery",
+      "description": "Consume la cola y envía notificaciones."
+    },
+    {
+      "id": "db",
+      "name": "Base de Preferencias",
+      "technology": "PostgreSQL",
+      "description": "Almacena preferencias y plantillas."
+    },
+    {
+      "id": "cola",
+      "name": "Cola de Envíos",
+      "technology": "RabbitMQ",
+      "description": "Desacopla la API del envío efectivo."
+    }
+  ],
+  "components": [
+    {
+      "id": "api-prefs",
+      "name": "Gestor de Preferencias",
+      "container": "api",
+      "technology": "Python",
+      "description": "Valida y persiste preferencias."
+    },
+    {
+      "id": "api-dispatch",
+      "name": "Orquestador de Envíos",
+      "container": "api",
+      "technology": "Python",
+      "description": "Encola solicitudes de notificación."
+    }
+  ],
+  "relationships": [
+    {
+      "from": "usuario",
+      "to": "notificaciones",
+      "label": "Usa",
+      "technology": "HTTPS"
+    },
+    {
+      "from": "crm",
+      "to": "notificaciones",
+      "label": "Sincroniza contactos",
+      "technology": "HTTPS/JSON"
+    },
+    {
+      "from": "notificaciones",
+      "to": "proveedor-email",
+      "label": "Envía correos",
+      "technology": "HTTPS API"
+    },
+    {
+      "from": "notificaciones",
+      "to": "proveedor-sms",
+      "label": "Envía SMS",
+      "technology": "HTTPS API"
+    },
+    {
+      "from": "usuario",
+      "to": "portal",
+      "label": "Configura preferencias",
+      "technology": "HTTPS"
+    },
+    {
+      "from": "portal",
+      "to": "api",
+      "label": "Consulta y actualiza",
+      "technology": "HTTPS/JSON"
+    },
+    {
+      "from": "crm",
+      "to": "api",
+      "label": "Sincroniza contactos",
+      "technology": "HTTPS/JSON"
+    },
+    {
+      "from": "api",
+      "to": "db",
+      "label": "Lee y escribe",
+      "technology": "SQL"
+    },
+    {
+      "from": "api",
+      "to": "cola",
+      "label": "Publica envíos",
+      "technology": "AMQP"
+    },
+    {
+      "from": "worker",
+      "to": "cola",
+      "label": "Consume envíos",
+      "technology": "AMQP"
+    },
+    {
+      "from": "worker",
+      "to": "proveedor-email",
+      "label": "Envía correos",
+      "technology": "HTTPS API"
+    },
+    {
+      "from": "worker",
+      "to": "proveedor-sms",
+      "label": "Envía SMS",
+      "technology": "HTTPS API"
+    },
+    {
+      "from": "api-prefs",
+      "to": "db",
+      "label": "Lee y escribe",
+      "technology": "SQL"
+    },
+    {
+      "from": "api-prefs",
+      "to": "crm",
+      "label": "Consulta contactos",
+      "technology": "HTTPS"
+    },
+    {
+      "from": "api-dispatch",
+      "to": "cola",
+      "label": "Publica envíos",
+      "technology": "AMQP"
+    },
+    {
+      "from": "api-prefs",
+      "to": "api-dispatch",
+      "label": "Solicita confirmación",
+      "technology": "interno"
+    }
+  ]
+}
