@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="370" viewBox="20.00 -20.00 1100.00 370.00">
+<defs><marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#495057"/></marker></defs>
+<rect x="20.00" y="-20.00" width="1100.00" height="370.00" fill="#ffffff"/>
+<desc>Generado por scripts/render_c4.py — no editar a mano</desc>
+<text x="60.00" y="48" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#212529">Contexto — Plataforma de Mensajería Multi-Región para Pagos</text>
+<text x="60.00" y="76" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#495057">C4 · Nivel 1 (Contexto) · Sistema: Plataforma de Mensajería Multi-Región para Pagos</text>
+<line x1="300.00" y1="210.00" x2="450.00" y2="210.00" stroke="#495057" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+<line x1="840.00" y1="210.00" x2="690.00" y2="210.00" stroke="#495057" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+<line x1="690.00" y1="210.00" x2="840.00" y2="210.00" stroke="#495057" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+<text x="375.00" y="183.70" font-family="Helvetica, Arial, sans-serif" font-size="12.0" fill="#343a40" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke"><tspan x="375.00" dy="0">Opera ownership, switchovers y</tspan><tspan x="375.00" dy="15.00">Game Days [Runbooks /</tspan><tspan x="375.00" dy="15.00">observabilidad]</tspan></text>
+<text x="765.00" y="191.20" font-family="Helvetica, Arial, sans-serif" font-size="12.0" fill="#343a40" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke"><tspan x="765.00" dy="0">Publica cambios de estado vía</tspan><tspan x="765.00" dy="15.00">SDK [SDK / EventBridge]</tspan></text>
+<text x="765.00" y="183.70" font-family="Helvetica, Arial, sans-serif" font-size="12.0" fill="#343a40" text-anchor="middle" stroke="#ffffff" stroke-width="4" paint-order="stroke"><tspan x="765.00" dy="0">Entrega eventos para efectos</tspan><tspan x="765.00" dy="15.00">de negocio [EventBridge /</tspan><tspan x="765.00" dy="15.00">consumidores]</tspan></text>
+<rect x="60.00" y="164.00" width="240.00" height="92.00" rx="10" fill="#e7f5ff" stroke="#1864ab" stroke-width="1.6"/>
+<text x="180.00" y="187.05" font-family="Helvetica, Arial, sans-serif" font-size="13.0" fill="#212529" text-anchor="middle"><tspan x="180.00" dy="0" font-weight="600">Equipo de Plataforma Tech</tspan><tspan x="180.00" dy="17.00" font-weight="400" fill="#343a40">Solutions</tspan><tspan x="180.00" dy="17.00" font-weight="400" fill="#343a40">Opera ownership, switchovers, Game</tspan><tspan x="180.00" dy="17.00" font-weight="400" fill="#343a40">Days y observabilidad.</tspan></text>
+<rect x="450.00" y="164.00" width="240.00" height="92.00" rx="10" fill="#dbe4ff" stroke="#364fc7" stroke-width="2.2"/>
+<text x="570.00" y="187.05" font-family="Helvetica, Arial, sans-serif" font-size="13.0" fill="#212529" text-anchor="middle"><tspan x="570.00" dy="0" font-weight="600">Plataforma de Mensajería</tspan><tspan x="570.00" dy="17.00" font-weight="400" fill="#343a40">Multi-Región para Pagos</tspan><tspan x="570.00" dy="17.00" font-weight="400" fill="#343a40">Plataforma cross-region sobre</tspan><tspan x="570.00" dy="17.00" font-weight="400" fill="#343a40">EventBridge con Outbox durable…</tspan></text>
+<rect x="840.00" y="164.00" width="240.00" height="92.00" rx="10" fill="#f1f3f5" stroke="#495057" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="960.00" y="187.05" font-family="Helvetica, Arial, sans-serif" font-size="13.0" fill="#212529" text-anchor="middle"><tspan x="960.00" dy="0" font-weight="600">Aplicaciones de Pagos</tspan><tspan x="960.00" dy="17.00" font-weight="400" fill="#343a40">(Producers y Consumers)</tspan><tspan x="960.00" dy="17.00" font-weight="400" fill="#343a40">Dominio Pagos: publica cambios de</tspan><tspan x="960.00" dy="17.00" font-weight="400" fill="#343a40">estado y consume eventos para…</tspan></text>
+<text x="60.00" y="304.00" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#868e96">Generado desde models/pagos-multiregion/c4.json · No editar a mano</text>
+</svg>

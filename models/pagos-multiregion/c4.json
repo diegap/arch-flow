@@ -1,0 +1,351 @@
+{
+  "system": {
+    "id": "pagos-multiregion",
+    "name": "Plataforma de Mensajería Multi-Región para Pagos",
+    "description": "Plataforma cross-region sobre EventBridge con Outbox durable, enrutamiento activo, replicación activo a pasivo y ownership por dominio para los eventos de Pagos."
+  },
+  "people": [
+    {
+      "id": "equipo-plataforma",
+      "name": "Equipo de Plataforma Tech Solutions",
+      "description": "Opera ownership, switchovers, Game Days y observabilidad."
+    }
+  ],
+  "softwareSystems": [
+    {
+      "id": "aplicaciones-pagos",
+      "name": "Aplicaciones de Pagos (Producers y Consumers)",
+      "description": "Dominio Pagos: publica cambios de estado y consume eventos para aplicar efectos de negocio."
+    }
+  ],
+  "containers": [
+    {
+      "id": "sdk-plataforma",
+      "name": "SDK, Middleware e IaC de Plataforma",
+      "technology": "SDK/middleware + Terraform/CDK",
+      "description": "Encapsula Outbox, endpoint lógico, Port de ownership, idempotencia y validación de esquemas."
+    },
+    {
+      "id": "outbox-cdc",
+      "name": "Outbox + CDC",
+      "technology": "DynamoDB Streams / RDS Aurora + EventBridge Pipes",
+      "description": "Persiste el cambio de estado y el evento en la misma transacción; publica con reintentos y retiene hasta el ACK definido."
+    },
+    {
+      "id": "global-endpoint",
+      "name": "Endpoint Global y Control de Región",
+      "technology": "EventBridge Global Endpoints + Route 53 ARC",
+      "description": "Enruta la publicación al bus activo y coordina la conmutación regional con safety rules."
+    },
+    {
+      "id": "event-bus-us-east-1",
+      "name": "Bus EventBridge us-east-1",
+      "technology": "Amazon EventBridge",
+      "description": "Bus activo/home principal con reglas cross-account, Archive y DLQ."
+    },
+    {
+      "id": "event-bus-us-east-2",
+      "name": "Bus EventBridge us-east-2",
+      "technology": "Amazon EventBridge",
+      "description": "Bus pasivo de réplica y standby; recibe eventos replicados del bus activo y se activa al conmutar."
+    },
+    {
+      "id": "replicator",
+      "name": "Replicador Activo a Pasivo",
+      "technology": "EventBridge Pipes / consumidor replicador",
+      "description": "Copia eventos del bus activo al pasivo sin bucles, con lag observable y DLQ de replicación."
+    },
+    {
+      "id": "ownership-port",
+      "name": "Port de Ownership y Época",
+      "technology": "Almacén de configuración replicado + API",
+      "description": "Resuelve región activa/home, época y fencing para productores y consumidores."
+    },
+    {
+      "id": "observability",
+      "name": "Observabilidad y Reproceso",
+      "technology": "EventBridge Archives, DLQ, trazas y métricas",
+      "description": "Mide replication lag, conserva Archives y DLQ, habilita Replay y trazas con correlation_id."
+    },
+    {
+      "id": "schema-registry",
+      "name": "Schema Registry",
+      "technology": "Registry de esquemas",
+      "description": "Gobierna contratos de eventos con retrocompatibilidad."
+    }
+  ],
+  "components": [
+    {
+      "id": "outbox-writer",
+      "name": "Escritura Transaccional de Outbox",
+      "container": "outbox-cdc",
+      "technology": "Escritura local + captura CDC",
+      "description": "Persiste estado y evento atómicamente y captura el cambio para su publicación."
+    },
+    {
+      "id": "outbox-dispatcher",
+      "name": "Despachador con Reintentos y ACK",
+      "container": "outbox-cdc",
+      "technology": "EventBridge Pipes / publicador",
+      "description": "Publica contra el endpoint activo y marca confirmación según el nivel de ACK del dominio."
+    },
+    {
+      "id": "ownership-resolver",
+      "name": "Resolución de Home y Región Activa",
+      "container": "ownership-port",
+      "technology": "API de ownership + caché",
+      "description": "Devuelve home/región activa y época vigente por dominio o clave."
+    },
+    {
+      "id": "epoch-fencing",
+      "name": "Control de Época y Fencing",
+      "container": "ownership-port",
+      "technology": "Escritura condicional / leases",
+      "description": "Incrementa época en cada conmutación e impide escritores o consumidores obsoletos."
+    },
+    {
+      "id": "replication-worker",
+      "name": "Replicador de Eventos",
+      "container": "replicator",
+      "technology": "EventBridge Pipes / consumidor",
+      "description": "Copia eventos del bus activo al pasivo con marca de origen y sin bucles."
+    },
+    {
+      "id": "lag-monitor",
+      "name": "Monitor de Lag y Bucles",
+      "container": "replicator",
+      "technology": "Métricas y alertas",
+      "description": "Mide lag por partición, detecta bucles y reporta DLQ de replicación."
+    }
+  ],
+  "relationships": [
+    {
+      "from": "equipo-plataforma",
+      "to": "pagos-multiregion",
+      "label": "Opera ownership, switchovers y Game Days",
+      "technology": "Runbooks / observabilidad"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "pagos-multiregion",
+      "label": "Publica cambios de estado vía SDK",
+      "technology": "SDK / EventBridge"
+    },
+    {
+      "from": "pagos-multiregion",
+      "to": "aplicaciones-pagos",
+      "label": "Entrega eventos para efectos de negocio",
+      "technology": "EventBridge / consumidores"
+    },
+    {
+      "from": "equipo-plataforma",
+      "to": "ownership-port",
+      "label": "Define home, época y switchovers",
+      "technology": "API / runbooks"
+    },
+    {
+      "from": "equipo-plataforma",
+      "to": "observability",
+      "label": "Monitorea lag, DLQ y Game Days",
+      "technology": "dashboards / alertas"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "sdk-plataforma",
+      "label": "Integra publicación y consumo",
+      "technology": "SDK/middleware/IaC"
+    },
+    {
+      "from": "sdk-plataforma",
+      "to": "outbox-cdc",
+      "label": "Registra eventos en la transacción",
+      "technology": "Outbox local"
+    },
+    {
+      "from": "sdk-plataforma",
+      "to": "ownership-port",
+      "label": "Consulta home y época",
+      "technology": "HTTPS / caché local"
+    },
+    {
+      "from": "sdk-plataforma",
+      "to": "global-endpoint",
+      "label": "Publica en endpoint lógico activo",
+      "technology": "PutEvents / HTTPS"
+    },
+    {
+      "from": "outbox-cdc",
+      "to": "global-endpoint",
+      "label": "Despacha eventos con reintentos y ACK",
+      "technology": "CDC / EventBridge Pipes"
+    },
+    {
+      "from": "global-endpoint",
+      "to": "event-bus-us-east-1",
+      "label": "Enruta al bus activo/home",
+      "technology": "EventBridge"
+    },
+    {
+      "from": "global-endpoint",
+      "to": "event-bus-us-east-2",
+      "label": "Conmuta publicación al bus pasivo",
+      "technology": "EventBridge"
+    },
+    {
+      "from": "event-bus-us-east-1",
+      "to": "replicator",
+      "label": "Entrega eventos para replicar",
+      "technology": "EventBridge / Pipes"
+    },
+    {
+      "from": "replicator",
+      "to": "event-bus-us-east-2",
+      "label": "Replica eventos activo a pasivo",
+      "technology": "Pipes / HTTPS"
+    },
+    {
+      "from": "event-bus-us-east-1",
+      "to": "observability",
+      "label": "Archiva, DLQ y métricas",
+      "technology": "Archive / DLQ"
+    },
+    {
+      "from": "event-bus-us-east-2",
+      "to": "observability",
+      "label": "Archiva, DLQ y métricas",
+      "technology": "Archive / DLQ"
+    },
+    {
+      "from": "replicator",
+      "to": "observability",
+      "label": "Emite lag y errores de replicación",
+      "technology": "métricas / DLQ"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "event-bus-us-east-1",
+      "label": "Consume eventos del bus activo",
+      "technology": "EventBridge / SQS"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "event-bus-us-east-2",
+      "label": "Consume standby o promovido",
+      "technology": "EventBridge / SQS"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "ownership-port",
+      "label": "Consulta home del dominio o clave",
+      "technology": "HTTPS / caché local"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "schema-registry",
+      "label": "Valida contratos versionados",
+      "technology": "HTTPS"
+    },
+    {
+      "from": "sdk-plataforma",
+      "to": "schema-registry",
+      "label": "Valida esquemas en publicación y consumo",
+      "technology": "HTTPS / Schema Registry"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "outbox-writer",
+      "label": "Escribe estado y evento en una transacción",
+      "technology": "transacción local"
+    },
+    {
+      "from": "outbox-writer",
+      "to": "outbox-dispatcher",
+      "label": "Entrega cambios por CDC",
+      "technology": "Streams / Pipes"
+    },
+    {
+      "from": "outbox-dispatcher",
+      "to": "global-endpoint",
+      "label": "Publica evento al endpoint activo",
+      "technology": "PutEvents"
+    },
+    {
+      "from": "outbox-dispatcher",
+      "to": "observability",
+      "label": "Envía fallos de publicación a DLQ",
+      "technology": "DLQ / métricas"
+    },
+    {
+      "from": "outbox-dispatcher",
+      "to": "schema-registry",
+      "label": "Valida contrato antes de publicar",
+      "technology": "Schema Registry"
+    },
+    {
+      "from": "equipo-plataforma",
+      "to": "epoch-fencing",
+      "label": "Ejecuta switchovers y promociones",
+      "technology": "runbook / API"
+    },
+    {
+      "from": "epoch-fencing",
+      "to": "ownership-resolver",
+      "label": "Incrementa y publica época",
+      "technology": "configuración"
+    },
+    {
+      "from": "epoch-fencing",
+      "to": "global-endpoint",
+      "label": "Coordina routing y safety rules",
+      "technology": "ARC / control"
+    },
+    {
+      "from": "sdk-plataforma",
+      "to": "ownership-resolver",
+      "label": "Consulta home, región activa y época",
+      "technology": "HTTPS / caché"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "ownership-resolver",
+      "label": "Consulta ownership para consumir",
+      "technology": "HTTPS / caché"
+    },
+    {
+      "from": "ownership-resolver",
+      "to": "observability",
+      "label": "Emite métricas de ownership",
+      "technology": "métricas"
+    },
+    {
+      "from": "event-bus-us-east-1",
+      "to": "replication-worker",
+      "label": "Entrega eventos aceptados",
+      "technology": "EventBridge"
+    },
+    {
+      "from": "replication-worker",
+      "to": "event-bus-us-east-2",
+      "label": "Publica copia replicada",
+      "technology": "Pipes / HTTPS"
+    },
+    {
+      "from": "replication-worker",
+      "to": "observability",
+      "label": "Envía DLQ y errores de réplica",
+      "technology": "DLQ"
+    },
+    {
+      "from": "replication-worker",
+      "to": "lag-monitor",
+      "label": "Emite marcas de replicación y lag",
+      "technology": "métricas"
+    },
+    {
+      "from": "lag-monitor",
+      "to": "observability",
+      "label": "Reporta replication lag",
+      "technology": "métricas"
+    }
+  ]
+}

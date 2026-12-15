@@ -4,7 +4,7 @@ title: "Comunicación asíncrona multi-región con EventBridge para Pagos"
 status: accepted
 date: 2026-12-15
 deciders: [diego.perez]
-systems: []
+systems: [pagos-multiregion]
 supersedes: []
 superseded_by: []
 ---
@@ -121,7 +121,8 @@ Los puntos abiertos se registran en `04-challenge/dissent.md` y `01-evidence.md`
 - Challenge: `04-challenge/round-1.md`, `04-challenge/dissent.md`.
 - Trail: `trail.jsonl`.
 - Fuente original: `intake/Challenge Tech Leader - Tech Solutions (Event-Driven Multi-Región).pdf`, SHA-256 `6893bcde9500f91a9d5cc8655815245ff6ac04d4e511d9e96461304bc99d6c1c` (E22).
-- RFC: pendiente (opcional en fase `express`). C4: pendiente de modelar en `models/<system>/c4.json` si corresponde.
+- RFC: `06-rfc.md` (RFC-0001, `draft`).
+- C4: modelo `models/pagos-multiregion/c4.json` y diagramas `diagrams/pagos-multiregion/` (contexto, contenedores y componentes de Outbox/CDC, Port de ownership y Replicador).
 
 ## Uso de IA (provenance)
 
