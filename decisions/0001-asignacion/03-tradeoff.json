@@ -38,7 +38,367 @@
       "weight": 0.1
     }
   ],
-  "options": [],
-  "scores": {},
-  "sensitivity": []
+  "options": [
+    {
+      "id": "A",
+      "name": "Status quo — operación actual 100/0 en us-east-1",
+      "file": "02-options/a-status-quo.md",
+      "is_status_quo": true
+    },
+    {
+      "id": "B",
+      "name": "Dual Publish — publicación simultánea en ambas regiones (Opción A de la fuente, R9)",
+      "file": "02-options/b-dual-publish.md",
+      "is_status_quo": false
+    },
+    {
+      "id": "C",
+      "name": "Active Routing / Global Endpoints — enrutamiento a la región activa (Opción B de la fuente, R10; referencia Global Endpoints + ARC, Port cacheado como alternativa)",
+      "file": "02-options/c-active-routing-global-endpoints.md",
+      "is_status_quo": false
+    },
+    {
+      "id": "D",
+      "name": "Cell / Home-based — publicación local, replicación y consumo por ownership (Opción C de la fuente, R11)",
+      "file": "02-options/d-cell-home.md",
+      "is_status_quo": false
+    },
+    {
+      "id": "E",
+      "name": "Híbrido — Active Routing + Outbox durable + replicación del bus activo al pasivo (referencia ARC; ACK de bus con confirmación de réplica para críticos; standby en sombra)",
+      "file": "02-options/e-hybrid.md",
+      "is_status_quo": false
+    }
+  ],
+  "scores": {
+    "A": {
+      "C1": {
+        "score": 1,
+        "rationale": "Incumple por diseño Canary 90/10 y failover regional sin pérdida; DR manual con RPO de horas y RTO de horas a un día no validado.",
+        "evidence": [
+          "E7",
+          "E8",
+          "A14"
+        ]
+      },
+      "C2": {
+        "score": 3,
+        "rationale": "En una sola región no hay escritores concurrentes cross-region y versionado/dedupe local son viables; el DR manual no garantiza fencing ni reconciliación de duplicados.",
+        "evidence": [
+          "E15",
+          "E26",
+          "A20"
+        ]
+      },
+      "C3": {
+        "score": 4,
+        "rationale": "Evita plataforma dual, réplica, standby y control plane; costo incremental mínimo, aunque no cuantifica el costo esperado de una caída regional ni la operación de DR.",
+        "evidence": [
+          "E2",
+          "E23",
+          "A18"
+        ]
+      },
+      "C4": {
+        "score": 2,
+        "rationale": "Mantiene el acoplamiento actual a la topología local; puede sumar SDK/Port local pero no resuelve el desacoplamiento multi-región.",
+        "evidence": [
+          "E3",
+          "E19"
+        ]
+      },
+      "C5": {
+        "score": 2,
+        "rationale": "Permite DLQ/Archive/Replay/Schema Registry en una región, pero no hay replication lag ni trazabilidad cross-region.",
+        "evidence": [
+          "E17",
+          "E18"
+        ]
+      },
+      "C6": {
+        "score": 2,
+        "rationale": "Puede ser fase 0 si se desacoplan contratos, pero no ofrece plan incremental hacia la arquitectura multi-región objetivo.",
+        "evidence": [
+          "E13",
+          "E20"
+        ]
+      }
+    },
+    "B": {
+      "C1": {
+        "score": 4,
+        "rationale": "Ambas regiones reciben cada evento y los consumidores están desplegados en las dos; el failover de consumo es rápido. No llega a 5 porque el RPO 0 depende de A21 (ventana Outbox/remoto primero) y la publicación parcial es un modo de falla real.",
+        "evidence": [
+          "E8",
+          "E9",
+          "A21"
+        ]
+      },
+      "C2": {
+        "score": 3,
+        "rationale": "Fuerza idempotencia de efecto y versionado en cada consumidor y maneja duplicados por diseño; la divergencia entre regiones exige dedupe global y política de conflicto (consistencia fuerte o writer único con fencing) no validada.",
+        "evidence": [
+          "E15",
+          "E26",
+          "A25",
+          "A34"
+        ]
+      },
+      "C3": {
+        "score": 2,
+        "rationale": "Duplica ingesta 2x y consumo pasivo/sombra todo el tiempo, más operación de dos regiones y reconciliación; el costo monetario puede ser moderado al volumen actual, pero la carga operativa y por squad es alta.",
+        "evidence": [
+          "E2",
+          "E23",
+          "A23"
+        ]
+      },
+      "C4": {
+        "score": 4,
+        "rationale": "El productor no conoce región ni switch y el consumidor depende de un Port de estado y contrato de idempotencia encapsulables en SDK/IaC; el costo es exigir adopción idempotente a cada squad.",
+        "evidence": [
+          "E3",
+          "E19",
+          "E20"
+        ]
+      },
+      "C5": {
+        "score": 4,
+        "rationale": "Metadata de trazabilidad, Archives por región, Replay y Schema Registry encajan; exige métricas nuevas de divergencia y comparación de sombra.",
+        "evidence": [
+          "E17",
+          "E18"
+        ]
+      },
+      "C6": {
+        "score": 4,
+        "rationale": "Migración squad-by-squad con sombra y canary natural; los productores no migrados quedan fuera de cobertura de failover hasta completar la adopción.",
+        "evidence": [
+          "E13",
+          "E20",
+          "A9"
+        ]
+      }
+    },
+    "C": {
+      "C1": {
+        "score": 3,
+        "rationale": "Single-active con cambio de región y standby warm cubre 100/0, 90/10 de origen y failover con RTO candidato de 15 a 30 minutos; eventos aceptados por el bus activo pueden quedar varados y el RPO depende de lag/replicación o replay no validados, además de la ventana de caché/split-brain.",
+        "evidence": [
+          "E7",
+          "E8",
+          "E10",
+          "A28",
+          "A30",
+          "A31"
+        ]
+      },
+      "C2": {
+        "score": 4,
+        "rationale": "Un único consumidor activo por dominio reduce conflictos de escritura y el versionado/dedupe resuelve duplicados; queda expuesto a estado de ownership cacheado u obsoleto y a consistencia multi-región no resuelta en la ventana de conmutación.",
+        "evidence": [
+          "E15",
+          "E26",
+          "A34",
+          "A39"
+        ]
+      },
+      "C3": {
+        "score": 3,
+        "rationale": "Evita duplicar consumo pasivo y el volumen de EventBridge es moderado, pero suma control plane (ARC o Port propio), standby warm, publicación cross-region del 10% y operación de switch.",
+        "evidence": [
+          "E2",
+          "E23",
+          "A28",
+          "A29"
+        ]
+      },
+      "C4": {
+        "score": 4,
+        "rationale": "El Port/SDK encapsula endpoint, reintentos, idempotencia y metadata; los squads no codifican regiones y el contrato es estable frente al backend de routing.",
+        "evidence": [
+          "E3",
+          "E19",
+          "E20"
+        ]
+      },
+      "C5": {
+        "score": 4,
+        "rationale": "Incluye metadata, medición de lag, DLQ/Archive/Replay, Game Days y Schema Registry; requiere observabilidad del routing y auditoría de switches.",
+        "evidence": [
+          "E17",
+          "E18"
+        ]
+      },
+      "C6": {
+        "score": 4,
+        "rationale": "Introducción por fases con feature flags, canary y rollback preservando Pagos; la conmutación de tráfico y el standby requieren Game Days y coordinación.",
+        "evidence": [
+          "E13",
+          "E20",
+          "A9"
+        ]
+      }
+    },
+    "D": {
+      "C1": {
+        "score": 3,
+        "rationale": "Publicación local con Outbox+CDC y réplica asíncrona cubre Normal, Canary natural y failover por dominio; el RPO queda acotado al lag y los eventos no replicados se pierden si la región no vuelve, con RTO candidato de hasta 60 minutos.",
+        "evidence": [
+          "E8",
+          "E11",
+          "A35",
+          "A38"
+        ]
+      },
+      "C2": {
+        "score": 3,
+        "rationale": "Consumo single-home con versionado/dedupe y fencing reduce conflictos; escrituras concurrentes entre regiones en Canary/failover exigen writer único o consistencia fuerte multi-región no validada.",
+        "evidence": [
+          "E15",
+          "E26",
+          "A36",
+          "A39"
+        ]
+      },
+      "C3": {
+        "score": 2,
+        "rationale": "Requiere Port/ownership propio, replicador, celda standby tibia y observabilidad en dos regiones; evita doble publicación por productor, pero la carga operativa para 5-6 seniors es alta.",
+        "evidence": [
+          "E2",
+          "E23",
+          "A37",
+          "A39"
+        ]
+      },
+      "C4": {
+        "score": 4,
+        "rationale": "El Port de home y el SDK ocultan si el evento es local o replicado y desacoplan al squad de la topología; la complejidad del control plane queda en plataforma.",
+        "evidence": [
+          "E3",
+          "E19",
+          "E20"
+        ]
+      },
+      "C5": {
+        "score": 4,
+        "rationale": "Metadata uniforme, lag de replicación observable, DLQ/Archive/Replay, Game Days y Schema Registry; el replay y la conciliación exigen disciplina operativa.",
+        "evidence": [
+          "E17",
+          "E18"
+        ]
+      },
+      "C6": {
+        "score": 4,
+        "rationale": "Adopción squad-by-squad con dominios piloto, Outbox+CDC y dual-run; la reescritura de publicación en Pagos depende de validar A40.",
+        "evidence": [
+          "E13",
+          "E20",
+          "A40"
+        ]
+      }
+    },
+    "E": {
+      "C1": {
+        "score": 4,
+        "rationale": "Combina enrutamiento activo, Outbox durable y réplica del bus activo al pasivo: cubre eventos varados y failover con RTO candidato de 15 a 30 minutos; no llega a 5 porque el RPO <= 5 minutos es candidato y depende de A41-A44, y el hueco de standby se mitiga con switchovers y probes.",
+        "evidence": [
+          "E8",
+          "E10",
+          "E14",
+          "A41",
+          "A42",
+          "A43",
+          "A44"
+        ]
+      },
+      "C2": {
+        "score": 4,
+        "rationale": "Consumo single-active/home con época/fencing, versionado y dedupe por última versión evita escrituras concurrentes y aplica la última versión; la ventana de conmutación y la consistencia del store siguen dependiendo de A34/A39/A44.",
+        "evidence": [
+          "E15",
+          "E26",
+          "A34",
+          "A39",
+          "A44"
+        ]
+      },
+      "C3": {
+        "score": 2,
+        "rationale": "Suma tres planos coordinados (Outbox/CDC, routing ARC o Port, replicación/fencing), replicador custom probable y standby tibio; el costo variable de bus es bajo al volumen actual, pero la complejidad operativa es la más alta.",
+        "evidence": [
+          "E2",
+          "E23",
+          "A41",
+          "A47"
+        ]
+      },
+      "C4": {
+        "score": 4,
+        "rationale": "Los productores publican contra un endpoint lógico y el SDK/IaC encapsula Outbox, idempotencia y publicación; el consumo es compatible al conmutar, aunque exige construir y sostener la plataforma.",
+        "evidence": [
+          "E3",
+          "E19",
+          "E20"
+        ]
+      },
+      "C5": {
+        "score": 4,
+        "rationale": "Metadata de trazabilidad, lag de réplica, DLQ/Archive/Replay, Schema Registry, Game Days y probes sintéticos/switchovers programados para verificar el standby; falta implementación y calibración de costo.",
+        "evidence": [
+          "E17",
+          "E18",
+          "A46"
+        ]
+      },
+      "C6": {
+        "score": 4,
+        "rationale": "Migración por dominio/squad con dual-run, feature flags y base reutilizable para evolucionar a celdas o Active/Active; depende de adopción de Outbox+CDC (A40) y de operar tres planos.",
+        "evidence": [
+          "E13",
+          "E20",
+          "A9",
+          "A40"
+        ]
+      }
+    }
+  },
+  "sensitivity": [
+    {
+      "change": "C3 sube de 0.15 a 0.30; C1 y C2 bajan de 0.25 a 0.15; C4 0.15, C5 0.15, C6 0.10.",
+      "result": "C pasa a liderar con 3.55; E 3.40; B 3.25; D 3.10; A 2.60. La ventaja de E sobre C depende de priorizar resiliencia y consistencia sobre costo y simplicidad operativa."
+    },
+    {
+      "change": "Pesos iguales (1/6 para C1-C6).",
+      "result": "C y E empatan en 3.67; B 3.50; D 3.33; A 2.33. No hay ganador único."
+    },
+    {
+      "change": "A7/A26 falsos: la mayoría de los consumidores exige orden estricto y se degradan C2 y C3 de B, C, D y E.",
+      "result": "E sigue liderando con 3.30; C 3.20; B 3.05; D 2.80; A 2.30. El orden estricto generalizado reduce el margen de todas las alternativas."
+    },
+    {
+      "change": "A25/A34 falsos: no hay escritura condicional consistente ni fencing entre regiones; C2 baja en B (-1), D (-1) y E (-1).",
+      "result": "C pasa a liderar con 3.60; E 3.45; B 3.20; D 2.95; A 2.30. La escritura condicional entre regiones es condición de victoria de E y B."
+    },
+    {
+      "change": "A28/A41 falsos: ARC/Global Endpoints no replican como se asume o el replicador activo a pasivo no sostiene el lag; bajan C1 y C3 de C y E.",
+      "result": "B pasa a liderar con 3.45; C y D 3.20; E 3.05; A 2.30. El routing gestionado y la replicación son la mayor fragilidad de E."
+    },
+    {
+      "change": "A8 interpretado de forma estricta: el Canary 90/10 debe incluir procesamiento real en us-east-2; se penalizan C1 y C6 de C y E.",
+      "result": "B pasa a liderar con 3.45; E 3.35; C 3.25; D 3.20; A 2.30. La lectura del 90/10 puede cambiar la opción ganadora."
+    },
+    {
+      "change": "R1/E1 se toma literal como Active/Active y se penaliza el single-active de C, D y E.",
+      "result": "E y B empatan en 3.45; C 3.35; D 2.95; A 2.30. Si Active/Active es requisito literal, el híbrido single-active pierde su ventaja."
+    },
+    {
+      "change": "A21 falso: la ventana Outbox/remoto primero de B deja eventos aceptados sin copia remota y C1 de B baja a 3.",
+      "result": "E mantiene el liderazgo con 3.70; C 3.60; D 3.20; B 3.20; A 2.30."
+    },
+    {
+      "change": "A5 = RDS/Aurora con costo de réplica mayor y C3 de D y E baja a 1.",
+      "result": "C pasa a liderar con 3.60; E 3.55; B 3.45; D 3.05; A 2.30. El margen E-C es muy estrecho."
+    }
+  ]
 }
