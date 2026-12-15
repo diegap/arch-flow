@@ -59,13 +59,13 @@
     },
     {
       "id": "D",
-      "name": "Cell / Home-based — publicación local, replicación y consumo por ownership (Opción C de la fuente, R11)",
+      "name": "Cell / Home-based — publicación local, replicación y consumo por ownership (Opción C de la fuente, R11; con Outbox durable/ACK de replicación aplicable; evolución a ownership particionado por clave)",
       "file": "02-options/d-cell-home.md",
       "is_status_quo": false
     },
     {
       "id": "E",
-      "name": "Híbrido — Active Routing + Outbox durable + replicación del bus activo al pasivo (referencia ARC; ACK de bus con confirmación de réplica para críticos; standby en sombra)",
+      "name": "Híbrido — Active Routing + Outbox durable + replicación del bus activo al pasivo (referencia ARC; ACK de bus con confirmación de réplica para críticos; standby en sombra; etapa previa a Cell/Home)",
       "file": "02-options/e-hybrid.md",
       "is_status_quo": false
     }
@@ -242,13 +242,14 @@
     },
     "D": {
       "C1": {
-        "score": 3,
-        "rationale": "Publicación local con Outbox+CDC y réplica asíncrona cubre Normal, Canary natural y failover por dominio; el RPO queda acotado al lag y los eventos no replicados se pierden si la región no vuelve, con RTO candidato de hasta 60 minutos.",
+        "score": 4,
+        "rationale": "Publicación local con Outbox+CDC y réplica asíncrona cubre Normal, Canary natural y failover por dominio; el RPO deja de estar intrínsecamente atado al lag si se aplica el mismo Outbox durable/replicado y ACK de replicación que en E (A42, A43), con RTO candidato de hasta 60 minutos y hueco de standby mitigado por switchovers.",
         "evidence": [
           "E8",
           "E11",
-          "A35",
-          "A38"
+          "E29",
+          "A42",
+          "A43"
         ]
       },
       "C2": {
@@ -366,27 +367,27 @@
   "sensitivity": [
     {
       "change": "C3 sube de 0.15 a 0.30; C1 y C2 bajan de 0.25 a 0.15; C4 0.15, C5 0.15, C6 0.10.",
-      "result": "C pasa a liderar con 3.55; E 3.40; B 3.25; D 3.10; A 2.60. La ventaja de E sobre C depende de priorizar resiliencia y consistencia sobre costo y simplicidad operativa."
+      "result": "C pasa a liderar con 3.55; E 3.40; B y D 3.25; A 2.60. La ventaja de E sobre C depende de priorizar resiliencia y consistencia sobre costo y simplicidad operativa."
     },
     {
       "change": "Pesos iguales (1/6 para C1-C6).",
-      "result": "C y E empatan en 3.67; B 3.50; D 3.33; A 2.33. No hay ganador único."
+      "result": "E y C empatan en 3.67; B y D 3.50; A 2.33. No hay ganador único."
     },
     {
       "change": "A7/A26 falsos: la mayoría de los consumidores exige orden estricto y se degradan C2 y C3 de B, C, D y E.",
-      "result": "E sigue liderando con 3.30; C 3.20; B 3.05; D 2.80; A 2.30. El orden estricto generalizado reduce el margen de todas las alternativas."
+      "result": "E sigue liderando con 3.30; C 3.20; B y D 3.05; A 2.30. El orden estricto generalizado reduce el margen de todas las alternativas."
     },
     {
       "change": "A25/A34 falsos: no hay escritura condicional consistente ni fencing entre regiones; C2 baja en B (-1), D (-1) y E (-1).",
-      "result": "C pasa a liderar con 3.60; E 3.45; B 3.20; D 2.95; A 2.30. La escritura condicional entre regiones es condición de victoria de E y B."
+      "result": "C pasa a liderar con 3.60; E 3.45; B y D 3.20; A 2.30. La escritura condicional entre regiones es condición de victoria de E y B."
     },
     {
       "change": "A28/A41 falsos: ARC/Global Endpoints no replican como se asume o el replicador activo a pasivo no sostiene el lag; bajan C1 y C3 de C y E.",
-      "result": "B pasa a liderar con 3.45; C y D 3.20; E 3.05; A 2.30. El routing gestionado y la replicación son la mayor fragilidad de E."
+      "result": "D y B pasan a liderar con 3.45; C 3.20; E 3.05; A 2.30. El routing gestionado y la replicación son la mayor fragilidad de E; si además se aplica ownership particionado por clave en D, su ventaja aumenta."
     },
     {
       "change": "A8 interpretado de forma estricta: el Canary 90/10 debe incluir procesamiento real en us-east-2; se penalizan C1 y C6 de C y E.",
-      "result": "B pasa a liderar con 3.45; E 3.35; C 3.25; D 3.20; A 2.30. La lectura del 90/10 puede cambiar la opción ganadora."
+      "result": "D y B pasan a liderar con 3.45; E 3.35; C 3.25; A 2.30. Si el Canary exige procesamiento local en us-east-2, Cell/Home y Dual Publish suben."
     },
     {
       "change": "R1/E1 se toma literal como Active/Active y se penaliza el single-active de C, D y E.",
@@ -394,11 +395,15 @@
     },
     {
       "change": "A21 falso: la ventana Outbox/remoto primero de B deja eventos aceptados sin copia remota y C1 de B baja a 3.",
-      "result": "E mantiene el liderazgo con 3.70; C 3.60; D 3.20; B 3.20; A 2.30."
+      "result": "E mantiene el liderazgo con 3.70; C 3.60; D 3.45; B 3.20; A 2.30."
     },
     {
       "change": "A5 = RDS/Aurora con costo de réplica mayor y C3 de D y E baja a 1.",
-      "result": "C pasa a liderar con 3.60; E 3.55; B 3.45; D 3.05; A 2.30. El margen E-C es muy estrecho."
+      "result": "C pasa a liderar con 3.60; E 3.55; B 3.45; D 3.30; A 2.30. El margen E-C es muy estrecho."
+    },
+    {
+      "change": "D con ownership particionado por clave (cada paymentId con home) y C2 sube a 4 al eliminar escrituras concurrentes sobre el mismo pago, manteniendo el mismo Outbox durable/ACK de replicación.",
+      "result": "E y D empatan en 3.70; C 3.60; B 3.45; A 2.30. Si se activa el requisito de procesamiento local en us-east-2 o Active/Active, D puede ser el objetivo final con E como etapa previa."
     }
   ]
 }

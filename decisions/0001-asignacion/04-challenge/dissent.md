@@ -34,3 +34,10 @@
 - **Postura del challenger**: obtener documentación fechada o PoCs y modelo de costo antes de sostener puntajes altos.
 - **Respuesta del autor**: no se inventan fuentes; los supuestos afectados permanecen `abierto` y se listan en las preguntas abiertas. Los puntajes superiores a 3 en C1/C2/C3 se limitan y se condicionan explícitamente a validación; la matriz no pretende ser una aprobación final de la solución.
 - **Estado**: abierto.
+
+## 6. Actualización de revisión humana (2026-12-15): semántica 90/10 y evolución Cell/Home
+
+- **Punto**: definición del Canary 90/10 y relación entre Híbrido (E) y Cell/Home (D), incluido el uso del mismo Outbox durable/ACK de replicación y el ownership particionado por clave.
+- **Aclaración de la persona**: el 90/10 se define como distribución del origen de eventos (90% us-east-1, 10% us-east-2) con home del consumidor principal en us-east-1; no se exige procesamiento local en us-east-2 ni Active/Active literal del mismo dominio (E29, A8 validado). Si eso cambia, se revisa la arquitectura. El ownership puede particionarse por clave dentro del dominio (cada pago tiene su home; p. ej. 10% de las claves en us-east-2) sin repartir el dominio entero; Cell/Home con ownership particionado por clave se activa solo si cambia el requisito (E30, A51).
+- **Respuesta del autor**: se incorpora la aclaración al brief, evidencia y ADR; E se documenta como etapa desplegable inicial hacia Cell/Home; D puede aplicar el mismo Outbox durable/ACK de replicación, por lo que su C1 sube de 3 a 4 (matriz D=3.45) y se agrega sensibilidad con ownership particionado por clave (D empata con E en 3.70). D queda como evolución condicionada, no como competidor descartado.
+- **Estado**: resuelto / actualizado.
