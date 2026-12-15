@@ -1,7 +1,7 @@
 ---
 id: "0001"
 title: "Plataforma de mensajería asíncrona multi-región para Pagos"
-status: draft
+status: review
 date: 2026-12-15
 adr: "0001"
 authors: [diego.perez]
@@ -129,7 +129,7 @@ Sin interrumpir la operación actual de Pagos (E20, A9), con dominio piloto Pago
 
 **Compatibilidad y rollback:** cada fase es reversible con feature flags y dual-run; no se cambian contratos de negocio sin Schema Registry y período de convivencia; el rollback de routing/ownership usa una nueva época y reconciliación. La coexistencia de productores no migrados se documenta explícitamente (quedan fuera de cobertura de failover hasta migrar).
 
-**Comunicación:** este RFC es para equipos de producto (Producers y Consumers), SRE/Plataforma, Seguridad y referentes de arquitectura. Los cambios de contrato, ventanas de switchover y resultados de Game Days se comunican por los canales habituales del equipo; este documento queda en estado `draft` hasta revisión.
+**Comunicación:** este RFC es para equipos de producto (Producers y Consumers), SRE/Plataforma, Seguridad y referentes de arquitectura. Los cambios de contrato, ventanas de switchover y resultados de Game Days se comunican por los canales habituales del equipo; este documento queda en estado `review` hasta incorporar los comentarios de los referentes.
 
 ## Preguntas abiertas
 
