@@ -149,6 +149,7 @@ Sin interrumpir la operación actual de Pagos (E20, A9), con dominio piloto Pago
 ## Referencias
 
 - ADR dueño: `05-adr.md` (ADR-0001, `accepted`).
+- Defensa: `07-defense.md`.
 - Brief: `00-brief.md`.
 - Evidencia y supuestos: `01-evidence.md` (E1–E30, A1–A51).
 - Matriz y sensibilidad: `03-tradeoff.json`.

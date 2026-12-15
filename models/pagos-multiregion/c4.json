@@ -2,7 +2,7 @@
   "system": {
     "id": "pagos-multiregion",
     "name": "Plataforma de Mensajería Multi-Región para Pagos",
-    "description": "Plataforma cross-region sobre EventBridge con Outbox durable, enrutamiento activo, replicación activo a pasivo y ownership por dominio para los eventos de Pagos."
+    "description": "Plataforma cross-region sobre EventBridge con Outbox durable, enrutamiento activo, replicación activo a pasivo y ownership por dominio para los eventos de Pagos; opera sobre cuentas AWS separadas de productores y consumidores."
   },
   "people": [
     {
@@ -23,7 +23,7 @@
       "id": "sdk-plataforma",
       "name": "SDK, Middleware e IaC de Plataforma",
       "technology": "SDK/middleware + Terraform/CDK",
-      "description": "Encapsula Outbox, endpoint lógico, Port de ownership, idempotencia y validación de esquemas."
+      "description": "Encapsula Outbox, endpoint lógico, Port de ownership, idempotencia y validación de esquemas; se integra en cuentas productoras y consumidoras separadas."
     },
     {
       "id": "outbox-cdc",
@@ -33,9 +33,9 @@
     },
     {
       "id": "global-endpoint",
-      "name": "Endpoint Global y Control de Región",
+      "name": "Endpoint Global y Control de Región (ARC, referencia)",
       "technology": "EventBridge Global Endpoints + Route 53 ARC",
-      "description": "Enruta la publicación al bus activo y coordina la conmutación regional con safety rules."
+      "description": "Referencia: EventBridge Global Endpoints + Route 53 ARC para enrutar al bus activo y conmutar con safety rules; el Port es alternativa/complemento."
     },
     {
       "id": "event-bus-us-east-1",
@@ -50,16 +50,22 @@
       "description": "Bus pasivo de réplica y standby; recibe eventos replicados del bus activo y se activa al conmutar."
     },
     {
+      "id": "standby-consumer",
+      "name": "Consumidor Standby / Sombra us-east-2",
+      "technology": "SDK + runtime de consumidor",
+      "description": "Consume eventos replicados en modo sombra, valida deduplicación y conciliación sin efectos de negocio hasta la promoción."
+    },
+    {
       "id": "replicator",
       "name": "Replicador Activo a Pasivo",
       "technology": "EventBridge Pipes / consumidor replicador",
-      "description": "Copia eventos del bus activo al pasivo sin bucles, con lag observable y DLQ de replicación."
+      "description": "Replica eventos de la región activa a la pasiva sin bucles, con lag observable y DLQ; la dirección se invierte al conmutar."
     },
     {
       "id": "ownership-port",
-      "name": "Port de Ownership y Época",
+      "name": "Port de Ownership y Época (alternativa/complemento)",
       "technology": "Almacén de configuración replicado + API",
-      "description": "Resuelve región activa/home, época y fencing para productores y consumidores."
+      "description": "Resuelve región activa/home, época y fencing; alternativa o complemento del control ARC cuando se requiere ownership por dominio/clave."
     },
     {
       "id": "observability",
@@ -194,13 +200,13 @@
     {
       "from": "event-bus-us-east-1",
       "to": "replicator",
-      "label": "Entrega eventos para replicar",
+      "label": "Entrega eventos de región activa (dirección invertible)",
       "technology": "EventBridge / Pipes"
     },
     {
       "from": "replicator",
       "to": "event-bus-us-east-2",
-      "label": "Replica eventos activo a pasivo",
+      "label": "Replica hacia región pasiva (se invierte al conmutar)",
       "technology": "Pipes / HTTPS"
     },
     {
@@ -296,7 +302,7 @@
     {
       "from": "epoch-fencing",
       "to": "global-endpoint",
-      "label": "Coordina routing y safety rules",
+      "label": "Coordina routing ARC o Port y safety rules (según variante)",
       "technology": "ARC / control"
     },
     {
@@ -345,6 +351,24 @@
       "from": "lag-monitor",
       "to": "observability",
       "label": "Reporta replication lag",
+      "technology": "métricas"
+    },
+    {
+      "from": "event-bus-us-east-2",
+      "to": "standby-consumer",
+      "label": "Entrega eventos replicados para sombra",
+      "technology": "EventBridge"
+    },
+    {
+      "from": "standby-consumer",
+      "to": "ownership-port",
+      "label": "Consulta home y época",
+      "technology": "HTTPS / caché local"
+    },
+    {
+      "from": "standby-consumer",
+      "to": "observability",
+      "label": "Reporta conciliación sombra y métricas",
       "technology": "métricas"
     }
   ]

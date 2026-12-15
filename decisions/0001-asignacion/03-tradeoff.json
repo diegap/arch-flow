@@ -378,8 +378,8 @@
       "result": "E sigue liderando con 3.30; C 3.20; B y D 3.05; A 2.30. El orden estricto generalizado reduce el margen de todas las alternativas."
     },
     {
-      "change": "A25/A34 falsos: no hay escritura condicional consistente ni fencing entre regiones; C2 baja en B (-1), D (-1) y E (-1).",
-      "result": "C pasa a liderar con 3.60; E 3.45; B y D 3.20; A 2.30. La escritura condicional entre regiones es condición de victoria de E y B."
+      "change": "A25/A34 falsos: no hay escritura condicional consistente ni fencing entre regiones; C2 baja en B (-1), C (-1), D (-1) y E (-1) de forma simétrica.",
+      "result": "E sigue liderando con 3.45; C 3.35; B y D 3.20; A 2.30. La ventaja de E sobre C se reduce a 0.10 y la escritura condicional entre regiones sigue siendo condición de victoria de E, B y C."
     },
     {
       "change": "A28/A41 falsos: ARC/Global Endpoints no replican como se asume o el replicador activo a pasivo no sostiene el lag; bajan C1 y C3 de C y E.",
@@ -398,8 +398,8 @@
       "result": "E mantiene el liderazgo con 3.70; C 3.60; D 3.45; B 3.20; A 2.30."
     },
     {
-      "change": "A5 = RDS/Aurora con costo de réplica mayor y C3 de D y E baja a 1.",
-      "result": "C pasa a liderar con 3.60; E 3.55; B 3.45; D 3.30; A 2.30. El margen E-C es muy estrecho."
+      "change": "A5 = RDS/Aurora con costo de persistencia/CDC mayor: C3 baja un punto en todas las alternativas que usan Outbox+CDC (B, C, D y E); A se mantiene como línea base.",
+      "result": "E mantiene el liderazgo con 3.55; C 3.45; B y D 3.30; A 2.30. El margen E-C sigue siendo estrecho (0.10)."
     },
     {
       "change": "D con ownership particionado por clave (cada paymentId con home) y C2 sube a 4 al eliminar escrituras concurrentes sobre el mismo pago, manteniendo el mismo Outbox durable/ACK de replicación.",

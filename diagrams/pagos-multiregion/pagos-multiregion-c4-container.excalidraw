@@ -9,7 +9,7 @@
       "x": 435.0,
       "y": 150.0,
       "width": 1084.0,
-      "height": 554.0,
+      "height": 724.0,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -308,6 +308,56 @@
         {
           "id": "a-15-aplicaciones-pagos-event-bus-us-east-2",
           "type": "arrow"
+        },
+        {
+          "id": "a-19-event-bus-us-east-2-standby-consumer",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "b-standby-consumer",
+      "type": "rectangle",
+      "x": 1247.0,
+      "y": 376.0,
+      "width": 240.0,
+      "height": 109.0,
+      "angle": 0,
+      "strokeColor": "#2b8a3e",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2.5,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 194766419,
+      "version": 1,
+      "versionNonce": 194766419,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "bt-standby-consumer",
+          "type": "text"
+        },
+        {
+          "id": "a-19-event-bus-us-east-2-standby-consumer",
+          "type": "arrow"
+        },
+        {
+          "id": "a-20-standby-consumer-ownership-port",
+          "type": "arrow"
+        },
+        {
+          "id": "a-21-standby-consumer-observability",
+          "type": "arrow"
         }
       ],
       "updated": 1,
@@ -317,8 +367,8 @@
     {
       "id": "b-replicator",
       "type": "rectangle",
-      "x": 1247.0,
-      "y": 376.0,
+      "x": 467.0,
+      "y": 546.0,
       "width": 240.0,
       "height": 109.0,
       "angle": 0,
@@ -363,10 +413,10 @@
     {
       "id": "b-ownership-port",
       "type": "rectangle",
-      "x": 467.0,
+      "x": 857.0,
       "y": 546.0,
       "width": 240.0,
-      "height": 109.0,
+      "height": 126.0,
       "angle": 0,
       "strokeColor": "#2b8a3e",
       "backgroundColor": "#d3f9d8",
@@ -400,6 +450,10 @@
         {
           "id": "a-16-aplicaciones-pagos-ownership-port",
           "type": "arrow"
+        },
+        {
+          "id": "a-20-standby-consumer-ownership-port",
+          "type": "arrow"
         }
       ],
       "updated": 1,
@@ -409,7 +463,7 @@
     {
       "id": "b-observability",
       "type": "rectangle",
-      "x": 857.0,
+      "x": 1247.0,
       "y": 546.0,
       "width": 240.0,
       "height": 109.0,
@@ -450,6 +504,10 @@
         {
           "id": "a-13-replicator-observability",
           "type": "arrow"
+        },
+        {
+          "id": "a-21-standby-consumer-observability",
+          "type": "arrow"
         }
       ],
       "updated": 1,
@@ -459,8 +517,8 @@
     {
       "id": "b-schema-registry",
       "type": "rectangle",
-      "x": 1247.0,
-      "y": 546.0,
+      "x": 467.0,
+      "y": 716.0,
       "width": 240.0,
       "height": 92.0,
       "angle": 0,
@@ -502,7 +560,7 @@
       "id": "b-equipo-plataforma",
       "type": "rectangle",
       "x": 60.0,
-      "y": 325.0,
+      "y": 410.0,
       "width": 240.0,
       "height": 92.0,
       "angle": 0,
@@ -544,7 +602,7 @@
       "id": "b-aplicaciones-pagos",
       "type": "rectangle",
       "x": 60.0,
-      "y": 461.0,
+      "y": 546.0,
       "width": 240.0,
       "height": 92.0,
       "angle": 0,
@@ -669,9 +727,9 @@
     {
       "id": "bt-global-endpoint",
       "type": "text",
-      "x": 1238.3,
+      "x": 1246.1,
       "y": 220.25,
-      "width": 257.4,
+      "width": 241.8,
       "height": 97.5,
       "angle": 0,
       "strokeColor": "#212529",
@@ -692,13 +750,13 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Endpoint Global y Control\nde Región\n[EventBridge Global Endpoints +\nRoute 53 ARC]\nEnruta la publicación al bus\nactivo y coordina la conmutación…",
+      "text": "Endpoint Global y Control\nde Región (ARC, referencia)\n[EventBridge Global Endpoints +\nRoute 53 ARC]\nReferencia: EventBridge Global\nEndpoints + Route 53 ARC para…",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
       "containerId": "b-global-endpoint",
-      "originalText": "Endpoint Global y Control\nde Región\n[EventBridge Global Endpoints +\nRoute 53 ARC]\nEnruta la publicación al bus\nactivo y coordina la conmutación…",
+      "originalText": "Endpoint Global y Control\nde Región (ARC, referencia)\n[EventBridge Global Endpoints +\nRoute 53 ARC]\nReferencia: EventBridge Global\nEndpoints + Route 53 ARC para…",
       "lineHeight": 1.25,
       "autoResize": true
     },
@@ -775,11 +833,47 @@
       "autoResize": true
     },
     {
+      "id": "bt-standby-consumer",
+      "type": "text",
+      "x": 1234.4,
+      "y": 389.88,
+      "width": 265.2,
+      "height": 81.25,
+      "angle": 0,
+      "strokeColor": "#212529",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 596012798,
+      "version": 1,
+      "versionNonce": 596012798,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "text": "Consumidor Standby / Sombra\nus-east-2\n[SDK + runtime de consumidor]\nConsume eventos replicados en modo\nsombra, valida deduplicación y…",
+      "fontSize": 13,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "b-standby-consumer",
+      "originalText": "Consumidor Standby / Sombra\nus-east-2\n[SDK + runtime de consumidor]\nConsume eventos replicados en modo\nsombra, valida deduplicación y…",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
       "id": "bt-replicator",
       "type": "text",
-      "x": 1246.1,
-      "y": 389.88,
-      "width": 241.8,
+      "x": 450.5,
+      "y": 559.88,
+      "width": 273.0,
       "height": 81.25,
       "angle": 0,
       "strokeColor": "#212529",
@@ -800,23 +894,23 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Replicador Activo a Pasivo\n[EventBridge Pipes / consumidor\nreplicador]\nCopia eventos del bus activo al\npasivo sin bucles, con lag…",
+      "text": "Replicador Activo a Pasivo\n[EventBridge Pipes / consumidor\nreplicador]\nReplica eventos de la región\nactiva a la pasiva sin bucles, con…",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
       "containerId": "b-replicator",
-      "originalText": "Replicador Activo a Pasivo\n[EventBridge Pipes / consumidor\nreplicador]\nCopia eventos del bus activo al\npasivo sin bucles, con lag…",
+      "originalText": "Replicador Activo a Pasivo\n[EventBridge Pipes / consumidor\nreplicador]\nReplica eventos de la región\nactiva a la pasiva sin bucles, con…",
       "lineHeight": 1.25,
       "autoResize": true
     },
     {
       "id": "bt-ownership-port",
       "type": "text",
-      "x": 454.4,
-      "y": 559.88,
+      "x": 844.4,
+      "y": 560.25,
       "width": 265.2,
-      "height": 81.25,
+      "height": 97.5,
       "angle": 0,
       "strokeColor": "#212529",
       "backgroundColor": "transparent",
@@ -836,20 +930,20 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Port de Ownership y Época\n[Almacén de configuración\nreplicado + API]\nResuelve región activa/home, época\ny fencing para productores y…",
+      "text": "Port de Ownership y Época\n(alternativa/complemento)\n[Almacén de configuración\nreplicado + API]\nResuelve región activa/home, época\ny fencing; alternativa o…",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
       "containerId": "b-ownership-port",
-      "originalText": "Port de Ownership y Época\n[Almacén de configuración\nreplicado + API]\nResuelve región activa/home, época\ny fencing para productores y…",
+      "originalText": "Port de Ownership y Época\n(alternativa/complemento)\n[Almacén de configuración\nreplicado + API]\nResuelve región activa/home, época\ny fencing; alternativa o…",
       "lineHeight": 1.25,
       "autoResize": true
     },
     {
       "id": "bt-observability",
       "type": "text",
-      "x": 844.4,
+      "x": 1234.4,
       "y": 559.88,
       "width": 265.2,
       "height": 81.25,
@@ -885,8 +979,8 @@
     {
       "id": "bt-schema-registry",
       "type": "text",
-      "x": 1238.3,
-      "y": 559.5,
+      "x": 458.3,
+      "y": 729.5,
       "width": 257.4,
       "height": 65.0,
       "angle": 0,
@@ -922,7 +1016,7 @@
       "id": "bt-equipo-plataforma",
       "type": "text",
       "x": 47.4,
-      "y": 338.5,
+      "y": 423.5,
       "width": 265.2,
       "height": 65.0,
       "angle": 0,
@@ -958,7 +1052,7 @@
       "id": "bt-aplicaciones-pagos",
       "type": "text",
       "x": 51.3,
-      "y": 474.5,
+      "y": 559.5,
       "width": 257.4,
       "height": 65.0,
       "angle": 0,
@@ -993,10 +1087,10 @@
     {
       "id": "a-0-equipo-plataforma-ownership-port",
       "type": "arrow",
-      "x": 261.58,
-      "y": 417.0,
-      "width": 228.77,
-      "height": 129.0,
+      "x": 300.0,
+      "y": 479.04,
+      "width": 557.0,
+      "height": 106.93,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1024,8 +1118,8 @@
           0
         ],
         [
-          228.77,
-          129.0
+          557.0,
+          106.93
         ]
       ],
       "lastCommittedPoint": null,
@@ -1047,9 +1141,9 @@
       "id": "a-1-equipo-plataforma-observability",
       "type": "arrow",
       "x": 300.0,
-      "y": 405.55,
-      "width": 557.0,
-      "height": 160.39,
+      "y": 470.61,
+      "width": 947.0,
+      "height": 115.28,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1077,8 +1171,8 @@
           0
         ],
         [
-          557.0,
-          160.39
+          947.0,
+          115.28
         ]
       ],
       "lastCommittedPoint": null,
@@ -1099,10 +1193,10 @@
     {
       "id": "a-2-aplicaciones-pagos-sdk-plataforma",
       "type": "arrow",
-      "x": 255.95,
-      "y": 461.0,
-      "width": 241.06,
-      "height": 146.0,
+      "x": 236.48,
+      "y": 546.0,
+      "width": 283.61,
+      "height": 231.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1130,8 +1224,8 @@
           0
         ],
         [
-          241.06,
-          -146.0
+          283.61,
+          -231.0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1205,9 +1299,9 @@
     {
       "id": "a-4-sdk-plataforma-ownership-port",
       "type": "arrow",
-      "x": 587.0,
+      "x": 647.99,
       "y": 315.0,
-      "width": 0.0,
+      "width": 258.51,
       "height": 231.0,
       "angle": 0,
       "strokeColor": "#495057",
@@ -1236,7 +1330,7 @@
           0
         ],
         [
-          0.0,
+          258.51,
           231.0
         ]
       ],
@@ -1470,10 +1564,10 @@
     {
       "id": "a-9-event-bus-us-east-1-replicator",
       "type": "arrow",
-      "x": 707.0,
-      "y": 423.31,
-      "width": 540.0,
-      "height": 5.88,
+      "x": 587.0,
+      "y": 468.0,
+      "width": 0.0,
+      "height": 78.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1501,8 +1595,8 @@
           0
         ],
         [
-          540.0,
-          5.88
+          0.0,
+          78.0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1523,10 +1617,10 @@
     {
       "id": "a-10-replicator-event-bus-us-east-2",
       "type": "arrow",
-      "x": 1247.0,
-      "y": 427.88,
-      "width": 150.0,
-      "height": 3.27,
+      "x": 706.08,
+      "y": 546.0,
+      "width": 170.42,
+      "height": 78.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1554,8 +1648,8 @@
           0
         ],
         [
-          -150.0,
-          -3.27
+          170.42,
+          -78.0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1576,10 +1670,10 @@
     {
       "id": "a-11-event-bus-us-east-1-observability",
       "type": "arrow",
-      "x": 687.5,
-      "y": 468.0,
-      "width": 170.42,
-      "height": 78.0,
+      "x": 707.0,
+      "y": 449.46,
+      "width": 540.0,
+      "height": 123.58,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1607,8 +1701,8 @@
           0
         ],
         [
-          170.42,
-          78.0
+          540.0,
+          123.58
         ]
       ],
       "lastCommittedPoint": null,
@@ -1629,9 +1723,9 @@
     {
       "id": "a-12-event-bus-us-east-2-observability",
       "type": "arrow",
-      "x": 977.0,
+      "x": 1077.5,
       "y": 468.0,
-      "width": 0.0,
+      "width": 170.42,
       "height": 78.0,
       "angle": 0,
       "strokeColor": "#495057",
@@ -1660,7 +1754,7 @@
           0
         ],
         [
-          0.0,
+          170.42,
           78.0
         ]
       ],
@@ -1682,10 +1776,10 @@
     {
       "id": "a-13-replicator-observability",
       "type": "arrow",
-      "x": 1247.0,
-      "y": 482.81,
-      "width": 150.0,
-      "height": 65.38,
+      "x": 707.0,
+      "y": 600.5,
+      "width": 540.0,
+      "height": 0.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1713,8 +1807,8 @@
           0
         ],
         [
-          -150.0,
-          65.38
+          540.0,
+          0.0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1735,10 +1829,10 @@
     {
       "id": "a-14-aplicaciones-pagos-event-bus-us-east-1",
       "type": "arrow",
-      "x": 300.0,
-      "y": 481.94,
-      "width": 167.0,
-      "height": 34.88,
+      "x": 290.13,
+      "y": 546.0,
+      "width": 186.74,
+      "height": 78.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1766,8 +1860,8 @@
           0
         ],
         [
-          167.0,
-          -34.88
+          186.74,
+          -78.0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1789,9 +1883,9 @@
       "id": "a-15-aplicaciones-pagos-event-bus-us-east-2",
       "type": "arrow",
       "x": 300.0,
-      "y": 494.2,
+      "y": 566.4,
       "width": 557.0,
-      "height": 59.4,
+      "height": 118.81,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1820,7 +1914,7 @@
         ],
         [
           557.0,
-          -59.4
+          -118.81
         ]
       ],
       "lastCommittedPoint": null,
@@ -1842,9 +1936,9 @@
       "id": "a-16-aplicaciones-pagos-ownership-port",
       "type": "arrow",
       "x": 300.0,
-      "y": 534.57,
-      "width": 167.0,
-      "height": 38.36,
+      "y": 594.56,
+      "width": 557.0,
+      "height": 11.88,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1872,8 +1966,8 @@
           0
         ],
         [
-          167.0,
-          38.36
+          557.0,
+          11.88
         ]
       ],
       "lastCommittedPoint": null,
@@ -1894,10 +1988,10 @@
     {
       "id": "a-17-aplicaciones-pagos-schema-registry",
       "type": "arrow",
-      "x": 300.0,
-      "y": 515.59,
-      "width": 947.0,
-      "height": 67.81,
+      "x": 290.13,
+      "y": 638.0,
+      "width": 186.74,
+      "height": 78.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1925,8 +2019,8 @@
           0
         ],
         [
-          947.0,
-          67.81
+          186.74,
+          78.0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1947,10 +2041,10 @@
     {
       "id": "a-18-sdk-plataforma-schema-registry",
       "type": "arrow",
-      "x": 707.0,
-      "y": 311.5,
-      "width": 551.76,
-      "height": 234.5,
+      "x": 587.0,
+      "y": 315.0,
+      "width": 0.0,
+      "height": 401.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1978,8 +2072,8 @@
           0
         ],
         [
-          551.76,
-          234.5
+          0.0,
+          401.0
         ]
       ],
       "lastCommittedPoint": null,
@@ -1998,10 +2092,169 @@
       "elbowed": false
     },
     {
+      "id": "a-19-event-bus-us-east-2-standby-consumer",
+      "type": "arrow",
+      "x": 1097.0,
+      "y": 424.62,
+      "width": 150.0,
+      "height": 3.27,
+      "angle": 0,
+      "strokeColor": "#495057",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1.5,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 240021559,
+      "version": 1,
+      "versionNonce": 240021559,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          150.0,
+          3.27
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "b-event-bus-us-east-2",
+        "focus": 0,
+        "gap": 0
+      },
+      "endBinding": {
+        "elementId": "b-standby-consumer",
+        "focus": 0,
+        "gap": 0
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "a-20-standby-consumer-ownership-port",
+      "type": "arrow",
+      "x": 1247.92,
+      "y": 485.0,
+      "width": 150.92,
+      "height": 69.08,
+      "angle": 0,
+      "strokeColor": "#495057",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1.5,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 220793588,
+      "version": 1,
+      "versionNonce": 220793588,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          -150.92,
+          69.08
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "b-standby-consumer",
+        "focus": 0,
+        "gap": 0
+      },
+      "endBinding": {
+        "elementId": "b-ownership-port",
+        "focus": 0,
+        "gap": 0
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "a-21-standby-consumer-observability",
+      "type": "arrow",
+      "x": 1367.0,
+      "y": 485.0,
+      "width": 0.0,
+      "height": 61.0,
+      "angle": 0,
+      "strokeColor": "#495057",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1.5,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 306719590,
+      "version": 1,
+      "versionNonce": 306719590,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0.0,
+          61.0
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "b-standby-consumer",
+        "focus": 0,
+        "gap": 0
+      },
+      "endBinding": {
+        "elementId": "b-observability",
+        "focus": 0,
+        "gap": 0
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
       "id": "al-a-0-equipo-plataforma-ownership-port",
       "type": "text",
-      "x": 285.4,
-      "y": 454.31,
+      "x": 483.7,
+      "y": 503.75,
       "width": 201.6,
       "height": 30.0,
       "angle": 0,
@@ -2036,8 +2289,8 @@
     {
       "id": "al-a-1-equipo-plataforma-observability",
       "type": "text",
-      "x": 477.97,
-      "y": 457.3,
+      "x": 670.79,
+      "y": 499.35,
       "width": 216.0,
       "height": 30.0,
       "angle": 0,
@@ -2072,8 +2325,8 @@
     {
       "id": "al-a-2-aplicaciones-pagos-sdk-plataforma",
       "type": "text",
-      "x": 268.31,
-      "y": 361.03,
+      "x": 268.52,
+      "y": 404.65,
       "width": 208.8,
       "height": 30.0,
       "angle": 0,
@@ -2144,8 +2397,8 @@
     {
       "id": "al-a-4-sdk-plataforma-ownership-port",
       "type": "text",
-      "x": 468.6,
-      "y": 415.5,
+      "x": 682.17,
+      "y": 405.06,
       "width": 216.0,
       "height": 30.0,
       "angle": 0,
@@ -2324,10 +2577,10 @@
     {
       "id": "al-a-9-event-bus-us-east-1-replicator",
       "type": "text",
-      "x": 876.23,
-      "y": 397.25,
+      "x": 472.08,
+      "y": 484.5,
       "width": 208.8,
-      "height": 30.0,
+      "height": 45.0,
       "angle": 0,
       "strokeColor": "#343a40",
       "backgroundColor": "transparent",
@@ -2347,23 +2600,23 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Entrega eventos para replicar\n[EventBridge / Pipes]",
+      "text": "Entrega eventos de región\nactiva (dirección invertible)\n[EventBridge / Pipes]",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
       "containerId": null,
-      "originalText": "Entrega eventos para replicar\n[EventBridge / Pipes]",
+      "originalText": "Entrega eventos de región\nactiva (dirección invertible)\n[EventBridge / Pipes]",
       "lineHeight": 1.25,
       "autoResize": true
     },
     {
       "id": "al-a-10-replicator-event-bus-us-east-2",
       "type": "text",
-      "x": 1088.79,
-      "y": 397.25,
-      "width": 172.8,
-      "height": 30.0,
+      "x": 691.5,
+      "y": 471.77,
+      "width": 194.4,
+      "height": 45.0,
       "angle": 0,
       "strokeColor": "#343a40",
       "backgroundColor": "transparent",
@@ -2383,21 +2636,21 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Replica eventos activo a\npasivo [Pipes / HTTPS]",
+      "text": "Replica hacia región pasiva\n(se invierte al conmutar)\n[Pipes / HTTPS]",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
       "containerId": null,
-      "originalText": "Replica eventos activo a\npasivo [Pipes / HTTPS]",
+      "originalText": "Replica hacia región pasiva\n(se invierte al conmutar)\n[Pipes / HTTPS]",
       "lineHeight": 1.25,
       "autoResize": true
     },
     {
       "id": "al-a-11-event-bus-us-east-1-observability",
       "type": "text",
-      "x": 698.5,
-      "y": 479.27,
+      "x": 900.08,
+      "y": 482.6,
       "width": 165.6,
       "height": 30.0,
       "angle": 0,
@@ -2432,8 +2685,8 @@
     {
       "id": "al-a-12-event-bus-us-east-2-observability",
       "type": "text",
-      "x": 882.96,
-      "y": 492.0,
+      "x": 1088.5,
+      "y": 479.27,
       "width": 165.6,
       "height": 30.0,
       "angle": 0,
@@ -2468,8 +2721,8 @@
     {
       "id": "al-a-13-replicator-observability",
       "type": "text",
-      "x": 1068.97,
-      "y": 487.67,
+      "x": 879.56,
+      "y": 571.5,
       "width": 201.6,
       "height": 30.0,
       "angle": 0,
@@ -2504,8 +2757,8 @@
     {
       "id": "al-a-14-aplicaciones-pagos-event-bus-us-east-1",
       "type": "text",
-      "x": 276.24,
-      "y": 435.8,
+      "x": 273.7,
+      "y": 479.08,
       "width": 216.0,
       "height": 30.0,
       "angle": 0,
@@ -2540,8 +2793,8 @@
     {
       "id": "al-a-15-aplicaciones-pagos-event-bus-us-east-2",
       "type": "text",
-      "x": 483.06,
-      "y": 435.58,
+      "x": 481.62,
+      "y": 478.31,
       "width": 194.4,
       "height": 30.0,
       "angle": 0,
@@ -2576,8 +2829,8 @@
     {
       "id": "al-a-16-aplicaciones-pagos-ownership-port",
       "type": "text",
-      "x": 292.67,
-      "y": 525.11,
+      "x": 484.84,
+      "y": 571.5,
       "width": 194.4,
       "height": 30.0,
       "angle": 0,
@@ -2612,8 +2865,8 @@
     {
       "id": "al-a-17-aplicaciones-pagos-schema-registry",
       "type": "text",
-      "x": 677.06,
-      "y": 520.54,
+      "x": 291.46,
+      "y": 649.08,
       "width": 201.6,
       "height": 30.0,
       "angle": 0,
@@ -2648,8 +2901,8 @@
     {
       "id": "al-a-18-sdk-plataforma-schema-registry",
       "type": "text",
-      "x": 883.96,
-      "y": 393.37,
+      "x": 468.6,
+      "y": 493.0,
       "width": 216.0,
       "height": 45.0,
       "angle": 0,
@@ -2678,6 +2931,114 @@
       "verticalAlign": "middle",
       "containerId": null,
       "originalText": "Valida esquemas en publicación\ny consumo [HTTPS / Schema\nRegistry]",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "al-a-19-event-bus-us-east-2-standby-consumer",
+      "type": "text",
+      "x": 1081.83,
+      "y": 397.25,
+      "width": 187.2,
+      "height": 30.0,
+      "angle": 0,
+      "strokeColor": "#343a40",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1050873580,
+      "version": 1,
+      "versionNonce": 1050873580,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "text": "Entrega eventos replicados\npara sombra [EventBridge]",
+      "fontSize": 12,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": null,
+      "originalText": "Entrega eventos replicados\npara sombra [EventBridge]",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "al-a-20-standby-consumer-ownership-port",
+      "type": "text",
+      "x": 1062.24,
+      "y": 491.81,
+      "width": 216.0,
+      "height": 30.0,
+      "angle": 0,
+      "strokeColor": "#343a40",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 2066280601,
+      "version": 1,
+      "versionNonce": 2066280601,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "text": "Consulta home y época [HTTPS /\ncaché local]",
+      "fontSize": 12,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": null,
+      "originalText": "Consulta home y época [HTTPS /\ncaché local]",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "al-a-21-standby-consumer-observability",
+      "type": "text",
+      "x": 1252.08,
+      "y": 500.5,
+      "width": 208.8,
+      "height": 30.0,
+      "angle": 0,
+      "strokeColor": "#343a40",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1681478084,
+      "version": 1,
+      "versionNonce": 1681478084,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "text": "Reporta conciliación sombra y\nmétricas [métricas]",
+      "fontSize": 12,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": null,
+      "originalText": "Reporta conciliación sombra y\nmétricas [métricas]",
       "lineHeight": 1.25,
       "autoResize": true
     },
@@ -2757,7 +3118,7 @@
       "id": "footer",
       "type": "text",
       "x": 60.0,
-      "y": 740.0,
+      "y": 910.0,
       "width": 435.6,
       "height": 13.75,
       "angle": 0,

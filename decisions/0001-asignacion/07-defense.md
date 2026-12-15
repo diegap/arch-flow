@@ -127,3 +127,18 @@ El 14 de diciembre de 2026 se creó el dossier a partir del PDF del challenge �
 | C4 incoherente con la decisión | Corregir modelo y regenerar antes de la sesión; explicar ARC vs Port, cuentas y standby; verificar `render_c4.py --check`. |
 | Redundancia del replicador / brecha C+Archive+Replay | Ser transparente: no hay evidencia aún; presentar comparación planificada y no comprometer inversión hasta el resultado. |
 | Credibilidad del dossier por uso de IA | Mostrar el trail con gates humanos (`brief_confirmed`, `frame_confirmed`, `challenge_reviewed`, `decision_accepted`), la separación E#/A#, el challenge sin suavizar, el dissent y la sección de uso de IA del ADR; no presentar supuestos abiertos como hechos. |
+
+## Estado de aplicación de mejoras (actualización 2026-12-15)
+
+| # | Mejora | Estado | Artefacto / observación |
+|---|---|---|---|
+| 1 | Corregir contradicciones de estado del ADR y RFC | Aplicada | `05-adr.md` alineado con `status: accepted` y gate `decision_accepted`; RFC en `review` y referenciado como `review`; referencia a `07-defense.md`. Decisión sin cambios de fondo. |
+| 2 | Corregir sensibilidades asimétricas y recalcular | Aplicada parcialmente | `03-tradeoff.json`: `A25/A34` ahora baja C2 de B, C, D y E (E 3.45, C 3.35, B/D 3.20, A 2.30); `A5=RDS` baja C3 de B, C, D y E (E 3.55, C 3.45, B/D 3.30, A 2.30). Queda pendiente revisar C2 E=4 vs D=3 y la re-puntuación con criterios corregidos (requiere decisión humana). |
+| 3 | Cerrar definición de evento aceptado y RPO/RTO común (A49) | Pendiente de decisión | Requiere definición de negocio/Head sobre cadena de ACK, alcance de «en tránsito» y objetivo común por dominio. |
+| 4 | Modelo de costo relativo | Pendiente | Requiere supuestos de FinOps/Riesgo: tamaño de evento, retención, cross-region, observabilidad, FTE de tres planos, switchovers, costo esperado de caída y umbrales de pausa. |
+| 5 | Plan de PoCs con dueño, fecha y criterios p99/máximos | Pendiente | Requiere asignación de responsables y ejecución de PoCs A28/A41/A34/A44/A46/A45/A40/A50 y fallo inyectado. |
+| 6 | Evaluar formalmente C + Archive/Replay vs réplica continua | Pendiente | Brecha del diverge; comparar latencia de restore, retención, RPO alcanzable, costo y operación antes de comprometer el replicador. |
+| 7 | Corregir C4 (ARC vs Port, cuentas, standby, réplica invertible) | Aplicada con limitación | `models/pagos-multiregion/c4.json`: ARC etiquetado como referencia y Port como alternativa/complemento; agregado contenedor `standby-consumer` y relaciones; replicación marcada como dirección invertible; cuentas separadas documentadas en descripciones (el renderer C4 no expresa fronteras de cuenta). Diagramas regenerados y `render_c4.py --check` OK. |
+| 8 | Gate de seguridad/cumplimiento, lock-in y costo del riesgo | Pendiente de decisión | RFC enumera controles y riesgos; falta criterio/gate formal con dueño (Seguridad/Cumplimiento), plan de salida con umbrales/costo y decisión PCI. |
+| 9 | Formalizar R1/R7, tolerancias y plan de switchovers | Pendiente de confirmación | Requiere non-goal/aceptación de excepción o requisito confirmado por Head/autor, tolerancias numéricas de boomerang/latencia y plan de switchovers con frecuencia, responsables y presupuesto. |
+| 10 | Consolidar tabla requisito/criterio/supuesto/validación | Pendiente | Requiere relacionar explícitamente cada criterio y score con sus supuestos abiertos y su validación (incluye haircut simétrico). |
