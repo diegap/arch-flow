@@ -112,6 +112,8 @@ Los puntos abiertos se registran en `04-challenge/dissent.md` y `01-evidence.md`
 - **Fallo de A25/A34/A36** (escritura condicional, fencing o consistencia entre regiones no alcanzables) o **A5 = RDS/Aurora con sobrecosto**: reevaluar C y el modelo de consistencia.
 - **Modelo de costo A47/A48 fuera de tolerancia** o sobrecarga del equipo de 5–6 seniors (ninguna squad migrada al cierre de la fase 2): pausar rollout y revisar alcance/opción.
 - **Game Day o switchover programado fallido** o incidente de split-brain/duplicación no reconciliada: detener promoción y revisar mecanismos de fencing/idempotencia.
+- **Gate de Seguridad/Cumplimiento (Fase 0/1)** con dueño Seguridad/Cumplimiento: IAM cross-account de mínimo privilegio, KMS/cifrado, auditoría de switches y accesos, break-glass, retención y definición de alcance PCI-DSS; sin este gate no se pasa a Fase 2/despliegue.
+- **Revisión de lock-in y costo esperado de falla (antes de Fase 2)**: plan de salida ARC↔Port↔Archive/Replay con umbrales y costo estimado; costo esperado de caída acordado con Riesgo (A18).
 - **Revisión programada**: a los 3 meses o al cierre de las PoCs de A28/A41/A44, lo que ocurra primero.
 
 ## Referencias y evidencia

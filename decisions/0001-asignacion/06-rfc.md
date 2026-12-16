@@ -120,7 +120,7 @@ Los `.excalidraw` se abren en excalidraw.com (Open o arrastrar); los `.svg` sirv
 
 Sin interrumpir la operación actual de Pagos (E20, A9), con dominio piloto Pagos y gates de adopción:
 
-1. **Fase 0 — Preparación:** acordar contratos, versionado y Schema Registry; inventariar consumidores, requisitos de orden/idempotencia y persistencia de Pagos; validar en PoC los umbrales de evento aceptado/RPO/RTO y latencia del ACK de replicación confirmados en A49/E31 (A5, A7, A26).
+1. **Fase 0 — Preparación:** acordar contratos, versionado y Schema Registry; inventariar consumidores, requisitos de orden/idempotencia y persistencia de Pagos; validar en PoC los umbrales de evento aceptado/RPO/RTO y latencia del ACK de replicación confirmados en A49/E31 (A5, A7, A26); cerrar con Seguridad/Cumplimiento el gate de controles (IAM cross-account, KMS, auditoría, retención, alcance PCI) y con Riesgo/FinOps la revisión de lock-in, plan de salida y costo esperado de caída antes de pasar a Fase 2.
 2. **Fase 1 — Outbox + SDK/IaC:** implementar Outbox + CDC en Pagos en dual-run con el flujo actual; validar que no se pierden eventos y que la publishing no cambia el contrato de negocio (A40, A43). Empezar por un dominio/productor piloto.
 3. **Fase 2 — Híbrido E controlado:** habilitar endpoint lógico/ARC o Port, Outbox durable con ACK definido, réplica activo→pasivo, consumidor standby en sombra, probes sintéticos y observabilidad de lag; ejecutar PoCs de A28/A41/A44 y Game Days de switchover en ventana controlada.
 4. **Fase 3 — Adopción squad-by-squad:** migrar consumidores al SDK con idempotencia real y dedupe por versión, gates de adopción y feature flags; habilitar Canary 90/10 de origen; medir boomerang y costo.
