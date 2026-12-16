@@ -1,0 +1,357 @@
+{
+  "system": {
+    "id": "pagos-multiregion",
+    "name": "Plataforma de Mensajería Multi-Región para Pagos (Active Routing evolutivo)",
+    "description": "Plataforma cross-region sobre EventBridge con enrutamiento activo, Port lógico con época, Outbox+CDC en dominios críticos, durabilidad de eventos aceptados y camino evolutivo hacia Híbrido y Cell/Home; opera sobre cuentas AWS separadas de productores y consumidores."
+  },
+  "people": [
+    {
+      "id": "equipo-plataforma",
+      "name": "Equipo de Plataforma Tech Solutions",
+      "description": "Opera Port, routing, switchovers, Game Days y observabilidad."
+    }
+  ],
+  "softwareSystems": [
+    {
+      "id": "aplicaciones-pagos",
+      "name": "Aplicaciones de Pagos (Producers y Consumers)",
+      "description": "Dominio Pagos: publica cambios de estado vía SDK y consume eventos como home o standby."
+    }
+  ],
+  "containers": [
+    {
+      "id": "sdk-port",
+      "name": "SDK, Port Lógico e IaC de Plataforma",
+      "technology": "SDK/middleware + Terraform/CDK",
+      "description": "Encapsula bus lógico, active_region/home, epoch/TTL, reintentos, idempotencia y validación de esquemas; oculta la topología a los squads."
+    },
+    {
+      "id": "outbox-cdc",
+      "name": "Outbox + CDC (dominios críticos)",
+      "technology": "DynamoDB Streams / RDS Aurora + EventBridge Pipes",
+      "description": "Persiste estado y evento en la misma transacción y publica en el bus local/activo con reintentos y DLQ; base de durabilidad de aceptados."
+    },
+    {
+      "id": "routing-control",
+      "name": "Control de Región Activa (Global Endpoints + ARC + Port)",
+      "technology": "EventBridge Global Endpoints + Route 53 ARC / Port",
+      "description": "Resuelve active_region, home por dominio, epoch y TTL 5-30 s; conmuta el routing regional con safety rules y runbook."
+    },
+    {
+      "id": "event-bus-us-east-1",
+      "name": "Bus EventBridge us-east-1",
+      "technology": "Amazon EventBridge",
+      "description": "Bus de la región activa en Normal (outbound/inbound por cuenta, reglas cross-account, Archive y DLQ)."
+    },
+    {
+      "id": "event-bus-us-east-2",
+      "name": "Bus EventBridge us-east-2",
+      "technology": "Amazon EventBridge",
+      "description": "Bus pasivo/standby; recibe eventos replicados y se activa al conmutar la región activa."
+    },
+    {
+      "id": "accepted-replicator",
+      "name": "Replicación de Eventos Aceptados",
+      "technology": "Replicador / Pipes / Archive + forwarder",
+      "description": "Copia eventos aceptados del bus activo al pasivo con lag observable, DLQ y reconciliación por Archive/Replay para evitar eventos varados."
+    },
+    {
+      "id": "standby-consumer",
+      "name": "Consumidor Standby Templado us-east-2",
+      "technology": "SDK + runtime de consumidor",
+      "description": "Valida esquemas, dedupe y conciliación sin efectos de negocio; retiene sin descarte destructivo hasta la promoción."
+    },
+    {
+      "id": "observability",
+      "name": "Observabilidad, DLQ y Replay",
+      "technology": "EventBridge Archives, DLQ, trazas y métricas",
+      "description": "Mide lag de replicación, lease/epoch, antigüedad de aceptados, DLQ, Game Days y replay idempotente."
+    },
+    {
+      "id": "schema-registry",
+      "name": "Schema Registry",
+      "technology": "Registry de esquemas",
+      "description": "Gobierna contratos con compatibilidad backward y schema_version."
+    }
+  ],
+  "components": [
+    {
+      "id": "outbox-writer",
+      "name": "Escritura Transaccional de Outbox",
+      "container": "outbox-cdc",
+      "technology": "Escritura local + captura CDC",
+      "description": "Persiste estado y evento atómicamente y captura el cambio para publicación."
+    },
+    {
+      "id": "outbox-dispatcher",
+      "name": "Despachador con Reintentos y DLQ",
+      "container": "outbox-cdc",
+      "technology": "EventBridge Pipes / publicador",
+      "description": "Publica contra el bus lógico activo y marca confirmación según la política del dominio."
+    },
+    {
+      "id": "region-home-resolver",
+      "name": "Resolución de Región Activa y Home",
+      "container": "routing-control",
+      "technology": "API de routing + caché",
+      "description": "Devuelve active_region, home por dominio y epoch vigente para SDK y consumidores."
+    },
+    {
+      "id": "epoch-fencing",
+      "name": "Control de Época y Fencing",
+      "container": "routing-control",
+      "technology": "Escritura condicional / leases",
+      "description": "Incrementa época en cada conmutación e impide productores o consumidores obsoletos."
+    },
+    {
+      "id": "replication-worker",
+      "name": "Replicador de Eventos Aceptados",
+      "container": "accepted-replicator",
+      "technology": "Transporte durable / Pipes",
+      "description": "Copia eventos aceptados del bus activo al pasivo con marca de origen y sin bucles."
+    },
+    {
+      "id": "lag-monitor",
+      "name": "Monitor de Lag y Reconciliación",
+      "container": "accepted-replicator",
+      "technology": "Métricas y alertas",
+      "description": "Mide lag por partición/dominio, detecta eventos pendientes y coordina reconciliación/replay."
+    }
+  ],
+  "relationships": [
+    {
+      "from": "equipo-plataforma",
+      "to": "pagos-multiregion",
+      "label": "Opera routing, switchovers y Game Days",
+      "technology": "Runbooks / observabilidad"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "pagos-multiregion",
+      "label": "Publica cambios de estado vía SDK",
+      "technology": "SDK / EventBridge"
+    },
+    {
+      "from": "pagos-multiregion",
+      "to": "aplicaciones-pagos",
+      "label": "Entrega eventos al consumidor home",
+      "technology": "EventBridge / consumidores"
+    },
+    {
+      "from": "equipo-plataforma",
+      "to": "routing-control",
+      "label": "Define home, epoch y conmutaciones",
+      "technology": "API / runbooks"
+    },
+    {
+      "from": "equipo-plataforma",
+      "to": "observability",
+      "label": "Monitorea lag, epoch, DLQ y Game Days",
+      "technology": "dashboards / alertas"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "sdk-port",
+      "label": "Integra publicación y consumo",
+      "technology": "SDK/middleware/IaC"
+    },
+    {
+      "from": "sdk-port",
+      "to": "outbox-cdc",
+      "label": "Registra eventos en la transacción (críticos)",
+      "technology": "Outbox local"
+    },
+    {
+      "from": "sdk-port",
+      "to": "routing-control",
+      "label": "Consulta active_region, home y epoch",
+      "technology": "HTTPS / caché TTL 5-30 s"
+    },
+    {
+      "from": "sdk-port",
+      "to": "event-bus-us-east-1",
+      "label": "Publica en el bus lógico activo",
+      "technology": "PutEvents / Global Endpoint"
+    },
+    {
+      "from": "sdk-port",
+      "to": "event-bus-us-east-2",
+      "label": "Publica al conmutar o en Canary",
+      "technology": "PutEvents / Global Endpoint"
+    },
+    {
+      "from": "outbox-cdc",
+      "to": "event-bus-us-east-1",
+      "label": "Despacha eventos con reintentos y DLQ",
+      "technology": "CDC / EventBridge Pipes"
+    },
+    {
+      "from": "event-bus-us-east-1",
+      "to": "accepted-replicator",
+      "label": "Entrega eventos aceptados para replicar",
+      "technology": "EventBridge / Pipes"
+    },
+    {
+      "from": "accepted-replicator",
+      "to": "event-bus-us-east-2",
+      "label": "Replica eventos aceptados activo a pasivo",
+      "technology": "transporte durable / HTTPS"
+    },
+    {
+      "from": "event-bus-us-east-1",
+      "to": "observability",
+      "label": "Archiva, DLQ y métricas",
+      "technology": "Archive / DLQ"
+    },
+    {
+      "from": "event-bus-us-east-2",
+      "to": "observability",
+      "label": "Archiva, DLQ y métricas",
+      "technology": "Archive / DLQ"
+    },
+    {
+      "from": "accepted-replicator",
+      "to": "observability",
+      "label": "Reporta lag y DLQ de replicación",
+      "technology": "métricas / DLQ"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "event-bus-us-east-1",
+      "label": "Consume eventos del bus home",
+      "technology": "EventBridge / SQS"
+    },
+    {
+      "from": "event-bus-us-east-2",
+      "to": "standby-consumer",
+      "label": "Entrega eventos replicados al standby",
+      "technology": "EventBridge"
+    },
+    {
+      "from": "standby-consumer",
+      "to": "routing-control",
+      "label": "Consulta home y epoch",
+      "technology": "HTTPS / caché local"
+    },
+    {
+      "from": "standby-consumer",
+      "to": "observability",
+      "label": "Reporta validación sombra y conciliación",
+      "technology": "métricas"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "routing-control",
+      "label": "Consulta home del dominio",
+      "technology": "HTTPS / caché local"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "schema-registry",
+      "label": "Valida contratos versionados",
+      "technology": "HTTPS"
+    },
+    {
+      "from": "sdk-port",
+      "to": "schema-registry",
+      "label": "Valida esquemas en publicación y consumo",
+      "technology": "HTTPS / Schema Registry"
+    },
+    {
+      "from": "routing-control",
+      "to": "event-bus-us-east-1",
+      "label": "Resuelve bus lógico activo en us-east-1",
+      "technology": "Global Endpoints / ARC"
+    },
+    {
+      "from": "routing-control",
+      "to": "event-bus-us-east-2",
+      "label": "Resuelve bus lógico activo en us-east-2",
+      "technology": "Global Endpoints / ARC"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "outbox-writer",
+      "label": "Escribe estado y evento en una transacción",
+      "technology": "transacción local"
+    },
+    {
+      "from": "outbox-writer",
+      "to": "outbox-dispatcher",
+      "label": "Entrega cambios por CDC",
+      "technology": "Streams / Pipes"
+    },
+    {
+      "from": "outbox-dispatcher",
+      "to": "event-bus-us-east-1",
+      "label": "Publica evento al bus activo",
+      "technology": "PutEvents"
+    },
+    {
+      "from": "outbox-dispatcher",
+      "to": "observability",
+      "label": "Envía fallos de publicación a DLQ",
+      "technology": "DLQ / métricas"
+    },
+    {
+      "from": "equipo-plataforma",
+      "to": "epoch-fencing",
+      "label": "Ejecuta switchovers y promociones",
+      "technology": "runbook / API"
+    },
+    {
+      "from": "epoch-fencing",
+      "to": "region-home-resolver",
+      "label": "Incrementa y publica época",
+      "technology": "configuración"
+    },
+    {
+      "from": "sdk-port",
+      "to": "region-home-resolver",
+      "label": "Consulta active_region, home y epoch",
+      "technology": "HTTPS / caché"
+    },
+    {
+      "from": "aplicaciones-pagos",
+      "to": "region-home-resolver",
+      "label": "Consulta home del dominio",
+      "technology": "HTTPS / caché"
+    },
+    {
+      "from": "region-home-resolver",
+      "to": "observability",
+      "label": "Emite métricas de routing y epoch",
+      "technology": "métricas"
+    },
+    {
+      "from": "event-bus-us-east-1",
+      "to": "replication-worker",
+      "label": "Entrega eventos aceptados",
+      "technology": "EventBridge"
+    },
+    {
+      "from": "replication-worker",
+      "to": "event-bus-us-east-2",
+      "label": "Publica copia replicada",
+      "technology": "transporte durable"
+    },
+    {
+      "from": "replication-worker",
+      "to": "observability",
+      "label": "Envía DLQ y errores de réplica",
+      "technology": "DLQ"
+    },
+    {
+      "from": "replication-worker",
+      "to": "lag-monitor",
+      "label": "Emite marcas de replicación y lag",
+      "technology": "métricas"
+    },
+    {
+      "from": "lag-monitor",
+      "to": "observability",
+      "label": "Reporta lag y antigüedad de aceptados",
+      "technology": "métricas"
+    }
+  ]
+}
