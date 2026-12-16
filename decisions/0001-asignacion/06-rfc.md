@@ -74,6 +74,29 @@ Los contratos se gobiernan con Schema Registry y retrocompatibilidad (E18). Ante
 - **Failback:** solo como switchover programado, con verificación de salud, lag aceptable, fencing de la época activa, conmutación de endpoint, activación de us-east-1 y conciliación.
 - **Partición de red sin fallo total:** las safety rules deben impedir dos activos; si no pueden garantizarlo en todos los casos, se degrada a un lado fenced con decisión explícita por dominio a validar en Game Day.
 
+### Tolerancias candidatas y plan de switchovers (E33)
+
+Las siguientes tolerancias son **candidatas a validar en PoC** (A32, A48, A49, A52), no hechos:
+
+- Publicación cross-region desde us-east-2 al endpoint activo en us-east-1 y boomerang de réplica: **p99 ≤ 2 s y máximo ≤ 5 s**.
+- ACK de replicación para dominios críticos (Pagos): **p99 ≤ 5 s** en la confirmación al negocio.
+- RPO: crítico **0** para eventos aceptados con ACK de replicación; estándar **≤ 5 min p99 y máximo ≤ 15 min** (A49).
+- RTO de conmutación: **≤ 30 min** con standby tibio.
+- Duplicados de efecto de negocio: **0**; eventos fuera de orden descartados por versión con conciliación completa.
+- Costo del boomerang y de la réplica: dentro de `Δmax` acordado con FinOps (candidato inicial **≤ 10% del costo total mensual del escenario C**); si se supera sin reducir el riesgo esperado, revisar C o simplificar E.
+- Si una PoC no alcanza estos candidatos, se ajustan con negocio o se activa el disparador de revisión correspondiente; no se asumen cumplidos.
+
+**Switchovers programados y validación del standby (A45, A46):**
+
+- **Frecuencia**: trimestral para dominios críticos (Pagos) y semestral para no críticos; al menos un switchover exitoso por dominio antes de declarar el failover operativo.
+- **Ventana**: horario de bajo tráfico, timebox máximo de 2 horas, con aprobación registrada del Head de Tecnología/on-call de Plataforma y del dueño del dominio Pagos.
+- **Prechecks automatizados**: lag de réplica dentro del SLO, sin backlog de DLQ, réplica de estado al día, contratos compatibles, health checks y safety rules verificados, plan de rollback disponible.
+- **Ejecución**: conmutar ownership/endpoint a us-east-2 con época nueva; inyectar eventos sintéticos aislados (namespace, flag `is_synthetic`, tablas/claves/DLQ separadas, purga y alertas separadas) y, si el dominio lo permite, una porción controlada de tráfico real; verificar que us-east-2 procesa, deduplica, concilia y respeta el RTO; registrar métricas y resultado.
+- **Probes sintéticos continuos**: candidatos cada 5 minutos por el mismo endpoint, bus, replicador y consumidor standby, verificando salud, lag, latencia y dedupe sin efectos de negocio.
+- **Rollback**: si falla cualquier criterio de aceptación, volver a us-east-1 con nueva época, reconciliar y abrir postmortem; no avanzar de fase con un switchover fallido sin corrección.
+- **Responsables**: Plataforma/SRE ejecuta y opera; dueño de Pagos valida procesamiento, deduplicación y conciliación; Seguridad/observabilidad valida aislamiento y auditoría; Head de Tecnología aprueba ventana y presupuesto.
+- **Presupuesto estimado**: 1 ingeniero-semana de preparación + 2 h de ventana + 2 h de postmortem por switchover; validar con el equipo de 5–6 seniors (A46, A47).
+
 ### Seguridad, cuentas y despliegue
 
 - Productores y consumidores operan en cuentas AWS separadas (E24, A1): las reglas/políticas cross-account, roles IAM de mínimo privilegio y controles de acceso a buses, Archives, DLQ y almacenes de estado deben definirse por IaC y validarse en PoC.
@@ -200,13 +223,14 @@ Sin interrumpir la operación actual de Pagos (E20, A9), con dominio piloto Pago
 - ¿La consistencia fuerte multi-región de DynamoDB es requisito o alcanza writer único + versiones/fencing? (E25, A34, A36)
 - ¿En qué condiciones exactas se activa la evolución a Cell/Home con ownership particionado por clave y cómo se valida su rebalanceo? (E30, A51)
 - ¿Qué controles de seguridad/cumplimiento cross-account se exigen aunque no haya restricción regulatoria a replicar? (A11, A1)
+- ¿El Head de Tecnología y/o el autor del enunciado confirman formalmente el alcance vigente R1/R7 (sin Active/Active literal ni procesamiento local en us-east-2) y las tolerancias/plan de switchovers candidatos? (A53, E33)
 
 ## Referencias
 
 - ADR dueño: `05-adr.md` (ADR-0001, `accepted`).
 - Defensa: `07-defense.md`.
 - Brief: `00-brief.md`.
-- Evidencia y supuestos: `01-evidence.md` (E1–E32, A1–A51).
+- Evidencia y supuestos: `01-evidence.md` (E1–E33, A1–A53).
 - Matriz y sensibilidad: `03-tradeoff.json`.
 - Challenge: `04-challenge/round-1.md`, `04-challenge/dissent.md`.
 - Hojas de opción: `02-options/a-status-quo.md`, `b-dual-publish.md`, `c-active-routing-global-endpoints.md`, `d-cell-home.md`, `e-hybrid.md`.

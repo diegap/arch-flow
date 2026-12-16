@@ -62,6 +62,10 @@ Se adopta como arquitectura objetivo propuesta para la comunicación asíncrona 
 
 Actualización 2026-12-15 (post-defensa, E31/E32): se cerró la definición de evento aceptado/RPO-RTO común (A49), se corrigió C1 de C a 2 contra ese objetivo, se corrigió C2 de D a 4 (empate E/D en 3.70) y se repararon criterios con rúbrica sin cambiar pesos. Se mantiene E como objetivo vigente por menor alcance inicial para el requisito actual y por su reutilización en la evolución a D si el requisito cambia; la elección no se apoya en una ventaja de puntaje sobre D.
 
+**Alcance vigente R1/R7 (E33, pendiente confirmación formal Head/autor en A53):** el Canary 90/10 se define como distribución del origen de los eventos —90% originados en us-east-1 y 10% en us-east-2— con el consumidor principal con home en us-east-1. No se exige procesamiento local de negocio en us-east-2 ni Active/Active literal del mismo dominio; el procesamiento es single-active/home por dominio y la región pasiva se mantiene tibia para failover. Si el Head de Tecnología o el autor del enunciado exigen procesamiento local en us-east-2 o Active/Active literal, se revisa la arquitectura y se activa la evolución a Cell/Home con ownership particionado por clave (E30, A51).
+
+**Tolerancias candidatas y plan de switchovers (E33):** a validar en PoC sin asumirlas como hechos: publicación cross-region desde us-east-2 y boomerang de réplica p99 ≤ 2 s y máximo ≤ 5 s; ACK de replicación crítico p99 ≤ 5 s; RPO crítico 0 y estándar ≤ 5 min p99 / máximo ≤ 15 min; RTO ≤ 30 min; 0 duplicados de efecto de negocio; costo del boomerang/réplica ≤ 10% del costo total mensual del escenario C o Δmax acordado con FinOps. Switchovers trimestrales para dominios críticos y semestrales para no críticos, en ventana de bajo tráfico con timebox de 2 horas, prechecks automatizados, aprobación de Head/on-call y dueño de Pagos, probes sintéticos aislados cada 5 minutos candidatos, rollback con época nueva y postmortem; presupuesto estimado 1 ingeniero-semana + 2 h de ventana + 2 h de postmortem por switchover (A45, A46, A47).
+
 Para el requisito vigente, el Canary 90/10 se entiende como distribución del origen de eventos (90% us-east-1, 10% us-east-2) con home del consumidor principal en us-east-1, sin exigencia de procesamiento local en us-east-2 ni Active/Active literal del mismo dominio (E29, A8 validado). Se registra como **evolución futura condicionada, no como requisito actual**, la transición desde E hacia **Cell/Home con ownership particionado por clave** (cada pago tiene su home; por ejemplo, 10% de las claves podría tener home en us-east-2, sin repartir el dominio entero) (E30, A51). Esa evolución se activa solo si el requisito cambia a procesamiento local en us-east-2 o Active/Active literal; su delta sobre E es la publicación local por región, el ownership por clave en el Port compartido y el despliegue independiente por celda.
 
 ## Consecuencias
@@ -119,7 +123,7 @@ Los puntos abiertos se registran en `04-challenge/dissent.md` y `01-evidence.md`
 ## Referencias y evidencia
 
 - Brief: `00-brief.md` (requisitos R1–R24, escenarios y preguntas abiertas).
-- Evidencia y supuestos: `01-evidence.md` (E1–E32, A1–A51).
+- Evidencia y supuestos: `01-evidence.md` (E1–E33, A1–A53).
 - Opciones: `02-options/a-status-quo.md`, `b-dual-publish.md`, `c-active-routing-global-endpoints.md`, `d-cell-home.md`, `e-hybrid.md`.
 - Matriz y sensibilidad: `03-tradeoff.json`.
 - Challenge: `04-challenge/round-1.md`, `04-challenge/dissent.md`.
