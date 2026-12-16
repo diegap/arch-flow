@@ -86,6 +86,61 @@ Los contratos se gobiernan con Schema Registry y retrocompatibilidad (E18). Ante
 - Reproceso: DLQ de publicación y de replicación, EventBridge Archives en ambas regiones, Replay version-aware y Schema Registry compartido. Game Days periódicos y switchovers programados con prechecks, aprobación humana, timebox y rollback (A46).
 - Costos: el volumen actual (~8 TPS promedio) hace que el bus sea de costo moderado/bajo (E2); el costo dominante es réplica, standby tibio, observabilidad y esfuerzo de ingeniería con 5–6 seniors. Se requiere modelo de costo con precios vigentes y datos de PoC (A3, A23, A47, A48).
 
+## Modelo de costo relativo
+
+El objetivo es comparar las opciones por sus **factores de costo** y no por cifras inventadas. A ~700.000 eventos/día y ~8 TPS promedio (E2), con picos desconocidos (A3), el costo variable de EventBridge es moderado/bajo, pero el costo total depende de variables fijas y de esfuerzo de ingeniería/operación que deben cotizarse con FinOps y medirse en PoC (A37, A47, A48, A52).
+
+### Variables del modelo
+
+| Variable | Descripción | Fuente / estado |
+|---|---|---|
+| `N` | Eventos/día y TPS promedio; picos `P` | E2 (~700.000/día, ~8 TPS), A3 (picos abiertos) |
+| `S` | Tamaño promedio/máximo del evento y retención de Outbox/Archives/DLQ (`R`) | A37 (abierto) |
+| `x_repl` | Cruces cross-region por evento: Normal 1× para réplica; Canary agrega 10% de boomerang; failover/replay según uso | A48 (abierto), E2 |
+| `C_bus` | Costo de publicación/entrega por evento en EventBridge | E2, precios vigentes a cotizar (A52) |
+| `C_repl` | Cómputo y transferencia del replicador y de Pipes/Streams/CDC | A41, A52 |
+| `C_standby` | Cómputo/almacenamiento del consumidor standby tibio/sombra y estado replicado | A31, A45, A47 |
+| `C_obs` | Trazas, métricas, logs, dashboards y alertas en dos regiones y dos cuentas | A47; candidato a superar al bus base |
+| `C_route` | Costo fijo de ARC/Global Endpoints/health checks o del Port propio (desarrollo + operación) | A4, A28, A29 |
+| `C_storage` | Almacenamiento de Archives, Outbox retenido, DLQ y registros de idempotencia (`R` días) | E18, A37 |
+| `H_eng` / `H_ops` | Horas-persona de construir y operar tres planos, runbooks, Game Days y switchovers con 5–6 seniors | E23, A2, A46 |
+| `Risk_exp` | Costo esperado de falla = probabilidad × impacto por dominio (o apetito de riesgo firmado) | A18, A14, A17 |
+
+### Expresión relativa
+
+```text
+C_total(opción) ≈ N × (C_bus + x_repl × C_repl + C_storage)
+                  + C_standby + C_obs + C_route + C_replay_DLQ
+                  + (H_eng + H_ops) × tarifa_hora
+                  + Risk_exp
+```
+
+El modelo debe usarse con **escenarios relativos** (1× base C, réplica+standby E/D, doble publicación B) y con rangos de precio cotizados, no con valores únicos sin fuente.
+
+### Escenarios comparados
+
+| Opción | Costos que paga | Costos que evita / no incluye | Peso relativo esperado |
+|---|---|---|---|
+| **A — Status quo** | 1 región, operación actual, backups/runbooks; `Risk_exp` no cuantificado | Sin réplica, standby, control plane ni réplica cross-region | Bajo en infraestructura; alto riesgo no medido (A18) |
+| **B — Dual Publish** | 2× `C_bus` por doble PutEvents, consumo pasivo/sombra en ambas regiones, Archives/ledgers duplicados, dedupe global por consumidor | Sin réplicador bus-a-bus ni switch de publicación | Alto y permanente en estado Normal; C3=2 |
+| **C — Active Routing** | 1× `C_bus` activo, `C_route` (ARC o Port), standby warm, publicación cross-region del 10% en Canary, operación del switch | Sin consumo pasivo duplicado ni réplica continua del bus | Medio; riesgo de eventos varados y standby no ejercitado |
+| **D — Cell/Home** | 1× publicación local por productor, réplica activo→pasivo (`N × x_repl`), standby sombra, Port de ownership, observabilidad en dos celdas | Evita doble publicación por productor; puede usar el mismo Outbox/ACK de replicación que E | Alto en ingeniería y operación (C3=2) |
+| **E — Híbrido** | 1× publicación contra endpoint lógico, réplica activo→pasivo, ARC/Port, replicador, standby sombra, tres planos y switchovers; boomerang del 10% en Canary | Evita dual-write de B y publicación local obligatoria de D en el requisito vigente; base reutilizable para D | Alto en ingeniería/operación; comparte escenario D con matiz de routing |
+
+### Qué mueve la aguja y qué no
+
+- **No domina a este volumen**: el costo variable unitario de EventBridge por los ~8 TPS promedio (E2); los picos (`P`) sí pueden afectar dimensionamiento de réplica/backpressure y deben modelarse (A3).
+- **Candidatos a dominar**: observabilidad cross-region/cuenta (`C_obs`), horas-persona de ingeniería y operación (`H_eng`, `H_ops`, Game Days/switchovers), standby tibio (`C_standby`), costo fijo de ARC/Global Endpoints o Port propio (`C_route`) y transferencia cross-region/almacenamiento (`C_repl`, `C_storage`).
+- **Ahorros de E/D frente a B**: no duplican la ingesta ni el consumo pasivo en estado Normal.
+- **Costo de no decidir (A)**: `Risk_exp` debe estimarse con Riesgo/Negocio (A18); si se incluye, el C3=4 de A deja de ser automático.
+
+### Umbrales y validación
+
+- **Cotización**: precios unitarios vigentes de EventBridge, Pipes/Streams, Archives/DLQ, transferencia cross-region, observabilidad y ARC; horas-persona por rol (A52).
+- **Medición en PoC**: bytes cross-region por evento, lag, volumen de trazas/métricas y costo de standby sombra (A47, A48).
+- **Umbrales de pausa/decisión**: no pasar a Fase 2 si no hay capacidad asignada para operar tres planos y Game Days; si el costo total anualizado de E/D supera a C por más de `Δmax` (a fijar con FinOps/Head) sin reducción demostrable del riesgo esperado, revisar C; si el costo del boomerang o de la réplica supera el SLO/presupuesto acordado, revisar enrutamiento/publicación o la evolución a D/Cell.
+- **Responsables**: FinOps/Arquitectura para el modelo y precios; Riesgo/Negocio para `Risk_exp`; SRE/Plataforma para `H_ops` y mediciones de PoC; revisión antes de Fase 2 y al cierre de las PoCs de A28/A41/A44.
+
 ## Diagramas
 
 Modelo C4 fuente: [`../../models/pagos-multiregion/c4.json`](../../models/pagos-multiregion/c4.json). Diagramas generados con `python3 scripts/render_c4.py --system pagos-multiregion`:
