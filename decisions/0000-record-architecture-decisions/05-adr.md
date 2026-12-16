@@ -13,7 +13,7 @@ superseded_by: []
 
 ## Contexto y problema
 
-La escuadra de arquitectura (platform enabler) necesita resolver problemas complejos, analizar y desafiar tradeoffs, y producir artefactos defendibles: brief, ADR, RFC y diagramas C4 en Excalidraw. Sin un registro estructurado, las decisiones se reconstruyen después de memoria (racionalización retroactiva) y no se puede mostrar el camino que llevó a decidir.
+La escuadra de arquitectura (platform enabler) necesita resolver problemas complejos, analizar y desafiar tradeoffs, y producir artefactos defendibles: brief, ADR, RFC y diagramas C4 en Mermaid. Sin un registro estructurado, las decisiones se reconstruyen después de memoria (racionalización retroactiva) y no se puede mostrar el camino que llevó a decidir.
 
 ## Conductores de decisión y trazabilidad
 
@@ -21,7 +21,7 @@ La escuadra de arquitectura (platform enabler) necesita resolver problemas compl
 |---|---|---|
 | Mostrar los pasos que llevaron a una decisión | Este repositorio | Dossier por decisión con `trail.jsonl` append-only, evidencia E#/A#, matriz y rondas de challenge |
 | Desafiar los tradeoffs de forma independiente | `AGENTS.md` | Subagentes read-only en contexto fresco (`option-explorer`, `challenger`) y gates humanos |
-| Producir diagramas C4 confiables y editables | `scripts/render_c4.py` | Modelo JSON como fuente de verdad; `.excalidraw` + SVG generados de forma determinística |
+| Producir diagramas C4 confiables y editables | `scripts/render_c4.py` | Modelo JSON como fuente de verdad; Mermaid (`.md` con bloque embebido + `.mmd`) generado de forma determinística y visualizable inline en GitHub/IDE |
 | Mantener `main` limpio | `README.md` | Una rama por dossier (`arch/NNNN-slug`), PR en borrador y merge al aceptar |
 
 ## Opciones consideradas

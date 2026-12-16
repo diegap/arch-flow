@@ -61,12 +61,12 @@ Plantilla: `templates/rfc.md`. Archivo `decisions/NNNN-slug/06-rfc.md`. Usalo cu
 
 Frontmatter: `id`, `title`, `status: draft` (`draft | review | accepted`), `date`, `adr: "<id del dossier>"` (el validator exige coincidencia), `authors` con nombres reales.
 
-Secciones: Resumen, Motivación (enlaza requisitos/evidencia), Guía de alto nivel, Diseño detallado, Diagramas C4 (`.excalidraw` + `.svg`), Alternativas y drawbacks, Estrategia de adopción y migración (fases, compatibilidad, rollback, comunicación), Preguntas abiertas, Referencias.
+Secciones: Resumen, Motivación (enlaza requisitos/evidencia), Guía de alto nivel, Diseño detallado, Diagramas C4 (Mermaid: `.md` con bloque embebido + `.mmd`), Alternativas y drawbacks, Estrategia de adopción y migración (fases, compatibilidad, rollback, comunicación), Preguntas abiertas, Referencias.
 
 Reglas:
 
 - El RFC desarrolla la decisión del ADR; no la contradice. Si al escribirlo aparece una decisión distinta, hay que volver al ADR (nuevo dossier o supersesión).
-- Los diagramas se referencian desde `diagrams/<system>/`; no se duplican a mano.
+- Los diagramas Mermaid se referencian desde `diagrams/<system>/` (`.md` para vista previa inline y `.mmd` como fuente); no se duplican a mano.
 - Lo que no está respaldado por evidencia va como pregunta abierta o supuesto, no como afirmación.
 
 ## Fuentes primarias

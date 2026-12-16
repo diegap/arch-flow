@@ -65,6 +65,27 @@ Latencia p95 < 300 ms.
 ## Lectura del diagrama
 No aplica.
 
+## Análisis de intake — hechos, ambigüedades y omisiones
+
+| ID | Tema | Tipo | Fuente | Valor propuesto / rango | Justificación costo-beneficio | Impacto | Opciones afectadas | Disparador | Destino (A# / pregunta) |
+|---|---|---|---|---|---|---|---|---|---|
+| hecho-100rps | Carga | hecho | enunciado p.1 | 100 rps | requisito explícito | alto | todas | cambio de requisito | E1 |
+| omision-presupuesto | Presupuesto | omisión | enunciado | [0, sin tope, fijo] | evitar sobredimensionar sin dato | medio | B/C | si se fija tope | pregunta 1 |
+
+## Cifras derivadas
+
+| Variable | Cálculo | Valor | Supuesto / Fuente |
+|---|---|---|---|
+| peticiones/mes | 100 rps × 2,6M s | 260M | E1 |
+
+## Top 5 preguntas que más cambian la decisión
+
+1. ¿Cuál es el presupuesto disponible?
+
+## Resumen de lo no resuelto
+
+Presupuesto y pico de tráfico sin confirmar.
+
 ## Preguntas abiertas / ambigüedades
 1. ¿Presupuesto?
 """
@@ -147,28 +168,25 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(e1, [])
         self.assertEqual(e2, [])
         self.assertEqual(out1, out2)
-        self.assertIn("notificaciones-c4-context.excalidraw", out1)
-        self.assertIn("notificaciones-c4-container.svg", out1)
-        self.assertIn("notificaciones-c4-component-api.excalidraw", out1)
+        self.assertIn("notificaciones-c4-context.mmd", out1)
+        self.assertIn("notificaciones-c4-context.md", out1)
+        self.assertIn("notificaciones-c4-container.mmd", out1)
+        self.assertIn("notificaciones-c4-component-api.mmd", out1)
+        self.assertFalse(any(name.endswith((".excalidraw", ".svg")) for name in out1))
 
-    def test_excalidraw_structure(self):
+    def test_mermaid_outputs(self):
         _errors, outputs = render_c4.expected_outputs_for_model(ROOT, "notificaciones")
         for name, content in outputs.items():
-            if not name.endswith(".excalidraw"):
-                continue
-            data = json.loads(content)
-            self.assertEqual(data["type"], "excalidraw")
-            ids = [e["id"] for e in data["elements"]]
-            self.assertEqual(len(ids), len(set(ids)), name)
-            idset = set(ids)
-            for el in data["elements"]:
-                for b in el.get("boundElements") or []:
-                    self.assertIn(b["id"], idset)
-                for key in ("startBinding", "endBinding"):
-                    if el.get(key):
-                        self.assertIn(el[key]["elementId"], idset)
-                if el["type"] == "text" and el.get("containerId"):
-                    self.assertIn(el["containerId"], idset)
+            if name.endswith(".mmd"):
+                self.assertTrue(content.startswith("flowchart "), name)
+                self.assertIn("classDef ", content)
+                self.assertIn("-->|", content)
+            elif name.endswith(".md"):
+                self.assertIn("```mermaid\n", content)
+                self.assertIn("```\n", content)
+                self.assertIn("no editar a mano", content)
+            else:
+                self.fail("unexpected diagram output: %s" % name)
 
     def test_model_validation_rejects_unknown_relationship(self):
         data = json.loads((ROOT / "models" / "notificaciones" / "c4.json").read_text(encoding="utf-8"))
@@ -203,6 +221,22 @@ class FlowTests(unittest.TestCase):
         st = self.read_state()
         self.assertEqual((st["phase"], st["status"]), ("intake", "in_progress"))
         self.assertTrue(any("TODO" in i for i in st["issues"]))
+
+    def test_brief_without_intake_analysis_blocks_gate(self):
+        root = self.root
+        run_cli("--root", str(root), "new", "prueba-flujo", "--title", "Prueba de flujo")
+        d = root / "decisions" / "0001-prueba-flujo"
+        brief_no_triage = BRIEF
+        start = brief_no_triage.index("## Análisis de intake")
+        end = brief_no_triage.index("## Preguntas abiertas")
+        brief_no_triage = brief_no_triage[:start] + brief_no_triage[end:]
+        (d / "00-brief.md").write_text(brief_no_triage, encoding="utf-8")
+        (d / "01-evidence.md").write_text(EVIDENCE, encoding="utf-8")
+        st = self.read_state()
+        self.assertEqual((st["phase"], st["status"]), ("intake", "in_progress"))
+        self.assertTrue(any("missing required intake section" in i for i in st["issues"]), st["issues"])
+        code, _out, _err = run_cli("--root", str(root), "gate", "0001", "brief_confirmed", "--by", "Ana")
+        self.assertEqual(code, 1)
 
     def test_gate_refused_before_prerequisites(self):
         run_cli("--root", str(self.root), "new", "prueba-flujo", "--title", "Prueba de flujo")
