@@ -15,7 +15,7 @@ Este RFC desarrolla la decisión del ADR-0001: adoptar la Opción E (Híbrido: A
 
 ## Motivación
 
-Pagos mueve ~700.000 eventos diarios (~8 TPS promedio) sobre Amazon EventBridge y servicios serverless/distribuidos (E2), con requisitos de operación Normal 100/0 (E6), Canary 90/10 (E7) y Failover regional sin pérdida de eventos en tránsito ni corrupción de estado (E8). El objetivo de Tech Solutions es que Producers y Consumers operen en esos estados sin procesar duplicados desordenados y sin acoplar su lógica de negocio a la topología (E3, R3). La evaluación comparativa de cinco opciones (`03-tradeoff.json`) dejó a la Opción E con el mayor ponderado (3.70) sobre Active Routing puro (C, 3.60), Dual Publish (B, 3.45), Cell/Home-based (D, 3.45) y status quo (A, 2.30), con una ventaja estrecha que depende de validaciones técnicas y de la definición de «evento aceptado»/RPO-RTO (A49).
+Pagos mueve ~700.000 eventos diarios (~8 TPS promedio) sobre Amazon EventBridge y servicios serverless/distribuidos (E2), con requisitos de operación Normal 100/0 (E6), Canary 90/10 (E7) y Failover regional sin pérdida de eventos en tránsito ni corrupción de estado (E8). El objetivo de Tech Solutions es que Producers y Consumers operen en esos estados sin procesar duplicados desordenados y sin acoplar su lógica de negocio a la topología (E3, R3). La evaluación comparativa de cinco opciones (`03-tradeoff.json`) dejó a E y D empatadas en el mayor ponderado (3.70) sobre Dual Publish (B, 3.45), Active Routing puro (C, 3.35) y status quo (A, 2.30), tras cerrar la definición de evento aceptado/RPO-RTO (A49, E31) y corregir C2/C1. E se adopta como etapa inicial por menor alcance para el requisito vigente, con D como evolución condicionada; ambas dependen de validaciones técnicas y PoCs.
 
 La motivación central de E es cerrar el hueco principal de Active Routing puro —eventos ya aceptados por el bus activo que quedarían varados si la región falla antes de ser consumidos— sin pagar el dual-write no atómico de Dual Publish ni la publicación local obligatoria de Cell/Home en el estado vigente. La persona precisó que el ownership puede particionarse por clave dentro del dominio (cada pago con su home; por ejemplo 10% de las claves en us-east-2) y que Cell/Home con esa variante se activa solo si el requisito exige procesamiento local en us-east-2 o Active/Active (E29, E30, A8 validado, A51). Por eso E se documenta también como etapa desplegable inicial hacia Cell/Home.
 
@@ -47,7 +47,7 @@ Los contratos se gobiernan con Schema Registry y retrocompatibilidad (E18). Ante
 ### Publicación con Outbox + CDC
 
 - La persistencia concreta de Pagos está por confirmar (A5): si es DynamoDB, usar DynamoDB Streams; si es RDS/Aurora, usar CDC con EventBridge Pipes (E14). El Outbox se persiste atómicamente con el cambio de estado y se retiene hasta la confirmación definida (A40, A43).
-- El despachador publica contra el endpoint lógico activo (EventBridge Global Endpoints + Route 53 ARC como referencia; ver A28) y reintenta con el mismo `event_id`. El ACK por defecto es el del bus activo; para dominios críticos se configura ACK de replicación, de modo que el Outbox no confirma hasta que el evento está durable en la región pasiva (A42). El ACK de consumidor puede usarse para conciliación, no como camino crítico.
+- El despachador publica contra el endpoint lógico activo (EventBridge Global Endpoints + Route 53 ARC como referencia; ver A28) y reintenta con el mismo `event_id`. El ACK por defecto es el del bus activo; para dominios críticos se configura ACK de replicación, de modo que el Outbox no confirma hasta que el evento está durable en la región pasiva (A42). El ACK de consumidor puede usarse para conciliación, no como camino crítico. Definición confirmada (A49, E31): evento aceptado es el cambio de estado confirmado con el ACK del dominio; en tránsito abarca desde el commit en Outbox hasta el efecto en el consumidor home. Crítico (Pagos): ACK de replicación y RPO 0 para eventos aceptados tras esa confirmación, con latencia cross-region en la confirmación a medir; estándar: ACK de bus activo y RPO acotado al lag, con candidatos ≤ 5 min p99 y máximo ≤ 15 min a validar en PoC.
 - Una falla de publicación permanente se envía a DLQ de publicación sin bloquear el resto de las particiones. La configuración de ACK, reintentos y retención es por dominio.
 - Si el PoC de A28 muestra límites de ARC/Global Endpoints o se requieren reglas por dominio/porcentaje de Canary, el Port/Switch cacheado propio es la alternativa o complemento; debe operar con época monotónica, TTL corto, invalidación y escritura condicional (A29, A44).
 
@@ -120,7 +120,7 @@ Los `.excalidraw` se abren en excalidraw.com (Open o arrastrar); los `.svg` sirv
 
 Sin interrumpir la operación actual de Pagos (E20, A9), con dominio piloto Pagos y gates de adopción:
 
-1. **Fase 0 — Preparación:** acordar contratos, versionado y Schema Registry; inventariar consumidores, requisitos de orden/idempotencia y persistencia de Pagos; definir «evento aceptado» y RPO/RTO objetivo con negocio (A5, A7, A26, A49).
+1. **Fase 0 — Preparación:** acordar contratos, versionado y Schema Registry; inventariar consumidores, requisitos de orden/idempotencia y persistencia de Pagos; validar en PoC los umbrales de evento aceptado/RPO/RTO y latencia del ACK de replicación confirmados en A49/E31 (A5, A7, A26).
 2. **Fase 1 — Outbox + SDK/IaC:** implementar Outbox + CDC en Pagos en dual-run con el flujo actual; validar que no se pierden eventos y que la publishing no cambia el contrato de negocio (A40, A43). Empezar por un dominio/productor piloto.
 3. **Fase 2 — Híbrido E controlado:** habilitar endpoint lógico/ARC o Port, Outbox durable con ACK definido, réplica activo→pasivo, consumidor standby en sombra, probes sintéticos y observabilidad de lag; ejecutar PoCs de A28/A41/A44 y Game Days de switchover en ventana controlada.
 4. **Fase 3 — Adopción squad-by-squad:** migrar consumidores al SDK con idempotencia real y dedupe por versión, gates de adopción y feature flags; habilitar Canary 90/10 de origen; medir boomerang y costo.
@@ -133,7 +133,7 @@ Sin interrumpir la operación actual de Pagos (E20, A9), con dominio piloto Pago
 
 ## Preguntas abiertas
 
-- ¿Cuál es la definición de negocio de «evento aceptado» y «sin pérdida en eventos en tránsito», y el objetivo común de RPO/RTO para Pagos? (A49, A6)
+- ¿Los umbrales candidatos de A49/E31 (latencia del ACK de replicación en críticos; RPO estándar ≤ 5 min p99 y máximo ≤ 15 min; RTO 15–30 min) se sostienen en las PoCs y con el apetito de riesgo del negocio? (A6)
 - ¿Cuál es la persistencia real de Pagos (DynamoDB o RDS/Aurora) y el mecanismo de CDC aplicable? (A5, E14)
 - ¿EventBridge Global Endpoints + Route 53 ARC cumplen en cuentas separadas con el lag, cuotas, safety rules y costos requeridos? (A28, A4)
 - ¿Qué mecanismo concreto de replicación activo→pasivo se validará y qué garantías de orden/entrega ofrece? (A41)
@@ -151,7 +151,7 @@ Sin interrumpir la operación actual de Pagos (E20, A9), con dominio piloto Pago
 - ADR dueño: `05-adr.md` (ADR-0001, `accepted`).
 - Defensa: `07-defense.md`.
 - Brief: `00-brief.md`.
-- Evidencia y supuestos: `01-evidence.md` (E1–E30, A1–A51).
+- Evidencia y supuestos: `01-evidence.md` (E1–E32, A1–A51).
 - Matriz y sensibilidad: `03-tradeoff.json`.
 - Challenge: `04-challenge/round-1.md`, `04-challenge/dissent.md`.
 - Hojas de opción: `02-options/a-status-quo.md`, `b-dual-publish.md`, `c-active-routing-global-endpoints.md`, `d-cell-home.md`, `e-hybrid.md`.

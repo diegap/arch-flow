@@ -4,37 +4,37 @@
     {
       "id": "C1",
       "name": "Resiliencia y cumplimiento de RPO/RTO",
-      "description": "Capacidad de operar en Normal (100/0), Canary (90/10) y Failover regional sin pérdida de eventos en tránsito ni corrupción de estado, con RPO/RTO explícitos y comportamiento seguro en la ventana de conmutación (A1, A4, A5, A6; R1, R6-R13, R16, R24).",
+      "description": "Capacidad de operar en Normal (100/0), Canary (90/10) y Failover regional sin pérdida de eventos en tránsito, con conmutación segura y RPO/RTO medidos contra el objetivo común de A49 (crítico: RPO 0 con ACK de replicación; estándar: RPO acotado al lag; RTO candidato 15-30 min). No incluye split-brain ni corrupción de estado, que se evalúan en C2 (R1, R6-R13, R16, R24; E7, E8, E29).",
       "weight": 0.25
     },
     {
       "id": "C2",
       "name": "Consistencia e idempotencia bajo duplicados y desorden",
-      "description": "Protección real del efecto secundario de negocio frente a duplicados, reintentos, versiones viejas y eventos fuera de secuencia, incluyendo escrituras concurrentes/split-brain, versionado por pago, deduplicación por última versión y consistencia fuerte multi-región cuando aplique (A4, A5, A7, A12; R3, R9-R11, R15, R21-R23).",
+      "description": "Protección real del efecto secundario de negocio frente a duplicados, reintentos, versiones viejas y eventos fuera de secuencia, incluyendo escrituras concurrentes, split-brain, versionado por pago, deduplicación por última versión y consistencia fuerte multi-región cuando la persistencia validada lo requiera (R3, R9-R11, R15, R21-R23).",
       "weight": 0.25
     },
     {
       "id": "C3",
       "name": "Costo total y simplicidad operativa",
-      "description": "Costo/beneficio considerando el volumen real de Pagos (~700.000 eventos/día, ~8 TPS promedio), los factores que mueven o no la aguja, el tamaño del equipo (5-6 developers Senior) y la complejidad de operar, replicar y conmutar la solución (A2, A3; R2, R5, R12, R23, R24).",
+      "description": "Costo total (infraestructura + operación) y simplicidad operativa considerando el volumen real de Pagos (~700.000 eventos/día, ~8 TPS promedio), los factores que mueven o no la aguja y la complejidad de operar, replicar y conmutar; el tamaño del equipo es filtro de viabilidad, no una propiedad de la opción (R2, R5, R12).",
       "weight": 0.15
     },
     {
       "id": "C4",
       "name": "Desacoplamiento, DX y time-to-market de squads",
-      "description": "Grado en que la plataforma encapsula topología, Port, publicación, idempotencia y validación de esquemas en SDK/middleware/plantillas IaC, habilitando adopción squad-by-squad y reduciendo el acoplamiento de la lógica de negocio (R3, R5, R19).",
+      "description": "Grado en que la plataforma encapsula topología, Port, publicación, idempotencia y validación de esquemas en SDK/middleware/plantillas IaC, medido por los conceptos nuevos y cambios de código/contratos que requiere cada squad para adoptar squad-by-squad (R3, R5, R19).",
       "weight": 0.15
     },
     {
       "id": "C5",
       "name": "Observabilidad, reproceso y gobernanza de contratos",
-      "description": "Capacidad de auditar trazabilidad end-to-end, medir replication lag, gestionar errores con DLQ/Archives/Replay, ejecutar Game Days y gobernar contratos con Schema Registry y retrocompatibilidad (A12; R17-R18).",
+      "description": "Capacidad de auditar trazabilidad end-to-end, medir replication lag, gestionar errores con DLQ/Archives/Replay, ejecutar Game Days y gobernar contratos con Schema Registry y retrocompatibilidad; se evalúan métricas y mecanismos concretos requeridos, no la mención genérica (R17-R18).",
       "weight": 0.1
     },
     {
       "id": "C6",
       "name": "Evolutividad y migración progresiva",
-      "description": "Posibilidad de evolucionar por fases desde la operación actual de Pagos sin interrumpirla, con arquitectura objetivo o plan incremental justificado según madurez del sistema (A9; R13, R20).",
+      "description": "Posibilidad de evolucionar por fases desde la operación actual de Pagos sin interrumpirla, con arquitectura objetivo o plan incremental justificado según madurez; se mide por pasos/cortes antes de cobertura de failover y reversibilidad (R13, R20).",
       "weight": 0.1
     }
   ],
@@ -182,12 +182,13 @@
     },
     "C": {
       "C1": {
-        "score": 3,
-        "rationale": "Single-active con cambio de región y standby warm cubre 100/0, 90/10 de origen y failover con RTO candidato de 15 a 30 minutos; eventos aceptados por el bus activo pueden quedar varados y el RPO depende de lag/replicación o replay no validados, además de la ventana de caché/split-brain.",
+        "score": 2,
+        "rationale": "No garantiza RPO 0 para eventos aceptados por el bus en dominios críticos sin replicación del bus o confirmación de replicación: los eventos ya aceptados pueden quedar varados; cubre 100/0 y 90/10 de origen y conmutación con standby no ejercitado.",
         "evidence": [
           "E7",
           "E8",
           "E10",
+          "E29",
           "A28",
           "A30",
           "A31"
@@ -253,13 +254,14 @@
         ]
       },
       "C2": {
-        "score": 3,
-        "rationale": "Consumo single-home con versionado/dedupe y fencing reduce conflictos; escrituras concurrentes entre regiones en Canary/failover exigen writer único o consistencia fuerte multi-región no validada.",
+        "score": 4,
+        "rationale": "Con consumo single-home, ownership por dominio/clave y versionado/dedupe/fencing equivalente a E, no tiene mayor exposición a conflictos que E para el requisito vigente; A36/A39/A50 siguen abiertos y deben validarse en PoC.",
         "evidence": [
           "E15",
           "E26",
           "A36",
-          "A39"
+          "A39",
+          "A50"
         ]
       },
       "C3": {
@@ -367,43 +369,49 @@
   "sensitivity": [
     {
       "change": "C3 sube de 0.15 a 0.30; C1 y C2 bajan de 0.25 a 0.15; C4 0.15, C5 0.15, C6 0.10.",
-      "result": "C pasa a liderar con 3.55; E 3.40; B y D 3.25; A 2.60. La ventaja de E sobre C depende de priorizar resiliencia y consistencia sobre costo y simplicidad operativa."
+      "result": "C, D y E empatan en 3.40; B 3.25; A 2.60. Con mayor peso de costo y simplicidad, el liderazgo de E se desvanece."
     },
     {
       "change": "Pesos iguales (1/6 para C1-C6).",
-      "result": "E y C empatan en 3.67; B y D 3.50; A 2.33. No hay ganador único."
+      "result": "E y D empatan en 3.67; B y C 3.50; A 2.33. No hay ganador único."
     },
     {
       "change": "A7/A26 falsos: la mayoría de los consumidores exige orden estricto y se degradan C2 y C3 de B, C, D y E.",
-      "result": "E sigue liderando con 3.30; C 3.20; B y D 3.05; A 2.30. El orden estricto generalizado reduce el margen de todas las alternativas."
+      "result": "E y D empatan en 3.30; B 3.05; C 2.95; A 2.30. El orden estricto generalizado reduce el margen de todas las alternativas."
     },
     {
       "change": "A25/A34 falsos: no hay escritura condicional consistente ni fencing entre regiones; C2 baja en B (-1), C (-1), D (-1) y E (-1) de forma simétrica.",
-      "result": "E sigue liderando con 3.45; C 3.35; B y D 3.20; A 2.30. La ventaja de E sobre C se reduce a 0.10 y la escritura condicional entre regiones sigue siendo condición de victoria de E, B y C."
+      "result": "E y D empatan en 3.45; B 3.20; C 3.10; A 2.30. La escritura condicional entre regiones sigue siendo condición de victoria de todas las alternativas."
     },
     {
       "change": "A28/A41 falsos: ARC/Global Endpoints no replican como se asume o el replicador activo a pasivo no sostiene el lag; bajan C1 y C3 de C y E.",
-      "result": "D y B pasan a liderar con 3.45; C 3.20; E 3.05; A 2.30. El routing gestionado y la replicación son la mayor fragilidad de E; si además se aplica ownership particionado por clave en D, su ventaja aumenta."
+      "result": "D pasa a liderar con 3.70; B 3.45; E 3.30; C 2.95; A 2.30. Si ARC o la replicación fallan, la réplica continua de E pierde sentido y D/B cobran ventaja."
     },
     {
       "change": "A8 interpretado de forma estricta: el Canary 90/10 debe incluir procesamiento real en us-east-2; se penalizan C1 y C6 de C y E.",
-      "result": "D y B pasan a liderar con 3.45; E 3.35; C 3.25; A 2.30. Si el Canary exige procesamiento local en us-east-2, Cell/Home y Dual Publish suben."
+      "result": "D pasa a liderar con 3.70; B 3.45; E 3.35; C 3.00; A 2.30. Si el Canary exige procesamiento local en us-east-2, Cell/Home es el objetivo natural."
     },
     {
       "change": "R1/E1 se toma literal como Active/Active y se penaliza el single-active de C, D y E.",
-      "result": "E y B empatan en 3.45; C 3.35; D 2.95; A 2.30. Si Active/Active es requisito literal, el híbrido single-active pierde su ventaja."
+      "result": "E y B empatan en 3.45; D 3.20; C 3.10; A 2.30. Si Active/Active es requisito literal, el híbrido single-active pierde su ventaja."
     },
     {
       "change": "A21 falso: la ventana Outbox/remoto primero de B deja eventos aceptados sin copia remota y C1 de B baja a 3.",
-      "result": "E mantiene el liderazgo con 3.70; C 3.60; D 3.45; B 3.20; A 2.30."
+      "result": "E y D siguen empatados en 3.70; C 3.35; B 3.20; A 2.30."
     },
     {
       "change": "A5 = RDS/Aurora con costo de persistencia/CDC mayor: C3 baja un punto en todas las alternativas que usan Outbox+CDC (B, C, D y E); A se mantiene como línea base.",
-      "result": "E mantiene el liderazgo con 3.55; C 3.45; B y D 3.30; A 2.30. El margen E-C sigue siendo estrecho (0.10)."
+      "result": "E y D empatan en 3.55; B 3.30; C 3.20; A 2.30. El margen sobre B/C se amplía levemente pero E y D siguen igualados."
     },
     {
-      "change": "D con ownership particionado por clave (cada paymentId con home) y C2 sube a 4 al eliminar escrituras concurrentes sobre el mismo pago, manteniendo el mismo Outbox durable/ACK de replicación.",
-      "result": "E y D empatan en 3.70; C 3.60; B 3.45; A 2.30. Si se activa el requisito de procesamiento local en us-east-2 o Active/Active, D puede ser el objetivo final con E como etapa previa."
+      "change": "Si D se limita a home por dominio sin ownership particionado por clave y C2 baja de 4 a 3.",
+      "result": "E 3.70; B y D 3.45; C 3.35; A 2.30. La paridad D/E depende de ownership particionado por clave y fencing equivalente."
     }
-  ]
+  ],
+  "rubric": {
+    "1": "No cumple el requisito por diseño o depende de mecanismos ausentes.",
+    "3": "Diseño plausible con supuestos críticos abiertos y plan de validación claro.",
+    "5": "Cumple el requisito con mecanismo verificado y sin supuestos críticos abiertos.",
+    "note": "2 y 4 son valores intermedios según cobertura y evidencia; los supuestos abiertos se descuentan explícitamente en sensibilidad."
+  }
 }
