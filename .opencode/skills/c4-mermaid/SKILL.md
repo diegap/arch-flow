@@ -1,17 +1,19 @@
 ---
-name: c4-excalidraw
-description: Modelar un sistema en C4 con models/<system>/c4.json y generar diagramas .excalidraw + SVG reproducibles para revisar en excalidraw.com y GitHub
+name: c4-mermaid
+description: Modelar un sistema en C4 con models/<system>/c4.json y generar diagramas Mermaid (.md + .mmd) reproducibles y visualizables en GitHub/IDE sin servicios externos
 ---
 
-# C4 + Excalidraw
+# C4 + Mermaid
 
 Usá esta skill cuando se pidan diagramas C4 o al llegar a la fase `express` del dossier.
 
 ## Fuente de verdad y salida generada
 
 - Modelo: `models/<system>/c4.json` (un sistema por archivo; `<system>` = `system.id`, kebab-case).
-- Salida: `diagrams/<system>/<system>-c4-context.excalidraw|svg`, `<system>-c4-container`, `<system>-c4-component-<containerId>`.
-- **Nunca edites a mano** `.excalidraw` ni `.svg`: `python3 scripts/render_c4.py` los regenera de forma determinística. `--check` falla si están desactualizados.
+- Salida: `diagrams/<system>/<system>-c4-context.{md,mmd}`, `<system>-c4-container.{md,mmd}`, `<system>-c4-component-<containerId>.{md,mmd}`.
+  - `.mmd`: fuente Mermaid pura, determinística.
+  - `.md`: documento Markdown con encabezado y bloque ```` ```mermaid ```` embebido; GitHub, VS Code y la mayoría de los visores lo renderizan sin abrir servicios externos.
+- **Nunca edites a mano** `.md` ni `.mmd`: `python3 scripts/render_c4.py` los regenera de forma determinística. `--check` falla si están desactualizados.
 
 ```bash
 python3 scripts/render_c4.py --system <system>
@@ -46,24 +48,21 @@ Reglas:
   - **Contexto:** personas, sistema propio y sistemas externos; sólo relaciones en las que participa el sistema (persona→sistema, externo→sistema, sistema→externo).
   - **Contenedores:** contenedores del sistema (dentro del límite) + personas/sistemas externos relacionados; relaciones con al menos un contenedor como extremo.
   - **Componentes:** por cada contenedor con componentes: sus componentes (dentro del límite) + otros contenedores/personas/externos relacionados; sólo relaciones que tocan un componente.
-- Escribí relaciones explícitas para cada nivel que quieras mostrar. Una sola relación por par origen→destino en la misma vista: si hay dos, las flechas y etiquetas se superponen.
+- Escribí relaciones explícitas para cada nivel que quieras mostrar. Una sola relación por par origen→destino en la misma vista.
 - Nada de relaciones inventadas: deben surgir del ADR/RFC/evidencia; si son supuestos, registralos en el dossier.
-- El layout es fijo por nivel (Contexto: personas a la izquierda, sistema al centro, externos a la derecha; Contenedores/Componentes: grilla central con límite punteado y nodos externos a los costados). No hay enrutamiento ortogonal ni evitación automática de cruces de etiquetas; si un diagrama queda ilegible, reducí elementos (un nivel por diagrama) o ajustá los textos.
-
-## Uso con excalidraw.com
-
-- Ver/presentar: abrir <https://excalidraw.com> → menú → **Open** → elegir el `.excalidraw` (o arrastrarlo al canvas). Se abre local en el navegador; podés editar en vivo durante la defensa sin afectar al repo.
-- Vista previa en GitHub/ADR/RFC: el `.svg` generado se muestra inline y es enlazable desde markdown.
-- Exportar a presentación: desde excalidraw.com, Export image → PNG/SVG.
-- Compartir por URL: «Share → Shareable link» sube una copia cifrada a los servidores de Excalidraw y devuelve una URL no listada (la clave va en el fragmento). Usalo sólo a conciencia; el archivo del repo sigue siendo la fuente de verdad y un enlace regenerado no actualiza el anterior.
-- Las ediciones hechas a mano en excalidraw.com no vuelven al repo: si un cambio sirve, se traslada a `c4.json` y se regenera.
 
 ## Niveles C4: qué va en cada uno
 
 - **Contexto (nivel 1):** personas y sistemas; el sistema propio como una caja; sin contenedores ni componentes.
 - **Contenedores (nivel 2):** unidades desplazables del sistema (web, API, worker, base de datos, cola), con tecnología; personas y sistemas externos. No mostrar componentes.
 - **Componentes (nivel 3):** sólo dentro de un contenedor; qué hace cada componente y con quién habla (otros contenedores, externos). No hace falta para contenedores triviales.
-- Despliegue y diagramas dinámicos no los genera el renderer actualmente; si se necesitan, se modelan aparte y se documenta la limitación.
+
+## Visualización
+
+- **GitHub / GitLab / VS Code / IDEs compatibles**: abrir el `.md` generado; el bloque `mermaid` se renderiza inline, sin links externos ni servicios de terceros.
+- **Fuente/edición**: `.mmd` es texto plano diff-friendly; para cambiar el diagrama se edita `c4.json` y se regenera.
+- **Opcional**: pegar el contenido `.mmd` en cualquier renderer Mermaid local/online (p. ej. mermaid.live) para inspección; no es necesario para el repo.
+- Limitación: Mermaid calcula el layout automáticamente; no hay posicionamiento manual ni edición visual como en un canvas. Si un diagrama queda ilegible, reducí elementos o separá vistas por nivel/contenedor.
 
 ## Al terminar
 

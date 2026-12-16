@@ -1,6 +1,6 @@
 # arch-flow
 
-Flujo de decisiones de arquitectura para una escuadra (platform enabler) con OpenCode: brief, opciones, matriz de tradeoffs, challenge independiente, ADR (MADR), RFC y diagramas C4 en Excalidraw.
+Flujo de decisiones de arquitectura para una escuadra (platform enabler) con OpenCode: brief, análisis de intake asistido, opciones, matriz de tradeoffs, challenge independiente, ADR (MADR), RFC y diagramas C4 en Mermaid.
 
 - **Estado y próximos pasos determinísticos:** `python3 scripts/arch.py next` (sin depender de la memoria del chat).
 - **Gates humanos explícitos:** intake → frame → diverge → challenge → decide → express. La IA explora, desafía y redacta; las personas confirman y deciden.
@@ -61,18 +61,18 @@ python3 scripts/arch.py gate 0001 brief_confirmed --by "Nombre Apellido"
 AGENTS.md                       # contrato del flujo para OpenCode (se carga automáticamente)
 .opencode/
   commands/                     # /arch /challenge /adr /rfc /c4 /rehearse
-  agents/                       # option-explorer, challenger, artifact-reviewer (read-only)
+  agents/                       # intake-analyst, option-explorer, challenger, artifact-reviewer (read-only)
   skills/
     architecture-decision/      # fases, gates, reglas de evidencia e independencia
     adr-and-rfc/                # MADR, RFC, ciclo de vida
-    c4-excalidraw/              # modelar C4 y generar .excalidraw + SVG
+    c4-mermaid/                 # modelar C4 y generar .md + .mmd (Mermaid)
 templates/                      # brief, evidence, option-sheet, tradeoff.json, adr, rfc, challenge-round
 decisions/
   0000-record-architecture-decisions/   # registro semilla (ADR que describe este flujo)
 models/notificaciones/c4.json   # sistema de ejemplo para probar el renderer
-diagrams/notificaciones/        # salida generada (.excalidraw + .svg) — no editar a mano
+diagrams/notificaciones/        # salida generada (.md + .mmd) — no editar a mano
 scripts/arch.py                 # estado, gates, trace, validate, new, log
-scripts/render_c4.py            # C4 JSON -> .excalidraw + SVG
+scripts/render_c4.py            # C4 JSON -> Mermaid (.md + .mmd)
 scripts/test_arch.py            # pruebas (unittest)
 docs/skill-sources.md           # procedencia de skills y plantillas
 ```
@@ -99,12 +99,12 @@ decisions/NNNN-slug/
 - Cada fase deja rastro en el momento; el `challenger` y las respuestas quedan en `04-challenge/`, y los desacuerdos no resueltos en `dissent.md`. Los overrides humanos se registran con el gate y su `--note`.
 - El brief conserva los IDs de requisito literales del enunciado; el ADR los mapea a conductores, evidencia y solución.
 
-## Diagramas C4 y excalidraw.com
+## Diagramas C4 y Mermaid
 
 1. Editar `models/<system>/c4.json` (personas, sistemas externos, contenedores, componentes y relaciones).
-2. Correr `python3 scripts/render_c4.py --system <system>` (genera `.excalidraw` + `.svg` por nivel).
-3. Ver o presentar: abrir [excalidraw.com](https://excalidraw.com) → menú → **Open** (o arrastrar el `.excalidraw`). El `.svg` se ve directamente en GitHub y en el ADR/RFC.
-4. `Share → Shareable link` sirve para enviar una URL, pero sube una copia cifrada a los servidores de Excalidraw y queda como enlace no listado; no es necesario para el repo y no reemplaza al archivo. Para exportar a una presentación: desde excalidraw.com, Export image → PNG/SVG.
+2. Correr `python3 scripts/render_c4.py --system <system>` (genera `.md` + `.mmd` por nivel).
+3. Ver o presentar: abrir el `.md` generado en GitHub, VS Code o cualquier visor Markdown con soporte Mermaid; el bloque ` ```mermaid ` se renderiza inline sin links ni servicios externos. El `.mmd` es la fuente Mermaid pura para otros visores.
+4. No editar a mano `.md` ni `.mmd`: se regeneran desde `c4.json`. `--check` detecta diagramas desactualizados.
 
 ## Ramas y revisión
 
@@ -126,4 +126,4 @@ Un workflow de GitHub Actions opcional (`.github/workflows/validate.yml`) puede 
 
 - La fuente original va en `intake/` (ignorada por git); su hash queda en `00-brief.md`.
 - Los artefactos y la defensa se escriben en español; IDs y claves en inglés.
-- Orden recomendado: leer el PDF completo en intake → revisar el brief → fijar pesos → opciones → challenge → ADR → C4/RFC → `/rehearse` → merge a `main`.
+- Orden recomendado: leer el PDF completo en intake → análisis `intake-analyst` (hechos/ambigüedades/omisiones con defaults costo/beneficio) → revisar el brief → fijar pesos → opciones → challenge → ADR → C4/RFC → `/rehearse` → merge a `main`.

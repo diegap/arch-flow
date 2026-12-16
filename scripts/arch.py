@@ -64,9 +64,10 @@ REQUIRED_FILES = [
     ".opencode/agents/option-explorer.md",
     ".opencode/agents/challenger.md",
     ".opencode/agents/artifact-reviewer.md",
+    ".opencode/agents/intake-analyst.md",
     ".opencode/skills/architecture-decision/SKILL.md",
     ".opencode/skills/adr-and-rfc/SKILL.md",
-    ".opencode/skills/c4-excalidraw/SKILL.md",
+    ".opencode/skills/c4-mermaid/SKILL.md",
     "templates/brief.md",
     "templates/evidence.md",
     "templates/option-sheet.md",
@@ -520,6 +521,22 @@ def _heading_present(body: str, needle: str) -> bool:
     return re.search(r"^#{1,4}\s+.*" + re.escape(needle), body, re.I | re.M) is not None
 
 
+def _section_text(body: str, needle: str) -> str:
+    """Return the body lines under the first heading matching needle."""
+    lines = body.splitlines()
+    out: List[str] = []
+    inside = False
+    for line in lines:
+        if re.match(r"^#{1,4}\s+.*" + re.escape(needle), line, re.I):
+            inside = True
+            continue
+        if inside and re.match(r"^#{1,4}\s+", line):
+            break
+        if inside:
+            out.append(line)
+    return "\n".join(out)
+
+
 def analyze(root: Path, d: Path) -> Dict[str, Any]:
     m = DOSSIER_RE.match(d.name)
     assert m is not None
@@ -612,6 +629,25 @@ def analyze(root: Path, d: Path) -> Dict[str, Any]:
                                   ("Restricciones", "Restricciones"), ("Preguntas abiertas", "Preguntas abiertas")]:
                 if not _heading_present(body, needle):
                     brief_warnings.append("missing section heading for '%s'" % label)
+            required_intake = [
+                ("Análisis de intake", "Análisis de intake — hechos, ambigüedades y omisiones"),
+                ("Cifras derivadas", "Cifras derivadas"),
+                ("Top 5 preguntas", "Top 5 preguntas que más cambian la decisión"),
+                ("Resumen de lo no resuelto", "Resumen de lo no resuelto"),
+            ]
+            for needle, label in required_intake:
+                if not _heading_present(body, needle):
+                    brief_errors.append("missing required intake section '%s'" % label)
+            triage_text = _section_text(body, "Análisis de intake")
+            triage_rows = re.findall(
+                r"^\|\s*((?:hecho|ambiguedad|omision)-[a-z0-9][a-z0-9-]*)\s*\|",
+                triage_text, re.M)
+            if not triage_rows:
+                brief_errors.append(
+                    "intake analysis must include at least one triage row with ID hecho-<slug>, ambiguedad-<slug> or omision-<slug>")
+            top_text = _section_text(body, "Top 5 preguntas")
+            if not re.search(r"^\s*\d+\.\s+\S", top_text, re.M):
+                brief_errors.append("Top 5 preguntas section must include at least one numbered question")
         except ArchError as exc:
             brief_errors.append(str(exc))
     brief["errors"] = brief_errors

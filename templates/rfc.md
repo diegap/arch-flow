@@ -35,7 +35,7 @@ TODO: Contratos, interfaces, datos, despliegue, seguridad, observabilidad.
 
 ## Diagramas
 
-TODO: Enlaces a los diagramas C4 (`.excalidraw` y vista previa `.svg`) y qué nivel muestra cada uno.
+TODO: Enlaces a los diagramas C4 en Mermaid (`.md` con bloque mermaid para vista previa y `.mmd` como fuente) y qué nivel muestra cada uno.
 
 ## Alternativas y drawbacks
 

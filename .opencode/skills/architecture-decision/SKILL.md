@@ -27,8 +27,9 @@ Eso devuelve la fase, el estado (`in_progress` / `waiting_human` / `done`), la p
 - Crear dossier: `python3 scripts/arch.py new <slug> --title "..."` (si no existe). Crear rama `arch/NNNN-<slug>`.
 - Fuente original en `intake/` (ignorada por git); registrar nombre y SHA-256 en `00-brief.md`.
 - Leer el documento completo; si es PDF, leer texto y páginas como imagen para los diagramas. Si el render del diagrama es ilegible, pedir captura al humano en lugar de suponer.
-- `00-brief.md` en español: enunciado, requisitos con IDs literales, criterios de evaluación, restricciones/no-objetivos, atributos de calidad (escenarios), lectura del diagrama (transcripción ≠ interpretación), preguntas abiertas. Sin `TODO`.
-- `01-evidence.md`: cada hecho `E#` con fuente y fecha; cada supuesto `A#` con dueño, estado (`abierto`) y validación.
+- Lanzar el subagente `intake-analyst` (contexto fresco, read-only, sin red) pasándole el texto completo y la transcripción/páginas del diagrama. El analista **no evalúa alternativas ni recomienda**; entrega hechos, ambigüedades y omisiones con fuente, valor por defecto propuesto/rango con justificación costo/beneficio, impacto, opciones afectadas, disparador y destino (pregunta o `A#`). Para precios/capacidades AWS deja `no verificado` y lo valida el principal con documentación oficial.
+- `00-brief.md` en español: enunciado, requisitos con IDs literales, criterios de evaluación, restricciones/no-objetivos, atributos de calidad (escenarios), lectura del diagrama (transcripción ≠ interpretación), `Análisis de intake — hechos, ambigüedades y omisiones` (tabla con IDs descriptivos `hecho-`/`ambiguedad-`/`omision-`), `Cifras derivadas`, `Top 5 preguntas que cambian la decisión`, `Resumen de lo no resuelto`, preguntas abiertas. Sin `TODO`.
+- `01-evidence.md`: cada hecho `E#` con fuente y fecha; cada supuesto `A#` con dueño, estado (`abierto`) y validación. Los supuestos declarados en el triage se registran aquí.
 - Al terminar, `log` + `validate` + `next` → `waiting_human` (`brief_confirmed`). Presentar el brief y las preguntas. No avanzar.
 
 ### 2. frame — criterios y pesos
@@ -55,7 +56,7 @@ Eso devuelve la fase, el estado (`in_progress` / `waiting_human` / `done`), la p
 
 ### 6. express — RFC y C4
 - RFC opcional (`/rfc`): `06-rfc.md` desde `templates/rfc.md`.
-- C4 (`/c4`): editar `models/<system>/c4.json` (fuente de verdad), correr `python3 scripts/render_c4.py --system <system>` y `--check`. Nunca editar a mano `.excalidraw`/`.svg`. Ver la skill `c4-excalidraw`.
+- C4 (`/c4`): editar `models/<system>/c4.json` (fuente de verdad), correr `python3 scripts/render_c4.py --system <system>` y `--check`. Nunca editar a mano `.md`/`.mmd` generados (Mermaid; `.md` con bloque embebido + `.mmd` fuente). Ver la skill `c4-mermaid`.
 - `log` + `validate` + `next` → `waiting_human` (`artifacts_done`). El humano decide cuándo registrar el gate, con `--note` si omitió RFC o diagramas.
 
 ### 7. done — defensa y publicación
