@@ -28,7 +28,7 @@
     {
       "id": "outbox-cdc",
       "name": "Outbox + CDC (dominios críticos)",
-      "technology": "DynamoDB Streams / RDS Aurora + EventBridge Pipes",
+      "technology": "DynamoDB Streams / RDS Aurora + relay CDC",
       "description": "Persiste estado y evento en la misma transacción y publica en el bus local/activo con reintentos y DLQ; base de durabilidad de aceptados."
     },
     {

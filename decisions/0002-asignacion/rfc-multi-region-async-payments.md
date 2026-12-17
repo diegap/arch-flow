@@ -42,27 +42,152 @@ Datos clave del contexto:
 
 ### Publicación y enrutamiento
 
-Los squads publican contra un **bus lógico** usando un SDK/Port que encapsula la región activa, el home del dominio, la época, el TTL de caché, los reintentos y la validación de esquemas. El enrutamiento se resuelve con **EventBridge Global Endpoints + Route 53 ARC** para el failover regional y/o un **Port cacheado** (`active_region`, `home`, `epoch/version`, TTL 5–30 s) para el contrato lógico, Canary y fencing; una PoC debe confirmar hasta dónde ARC cubre dominio/partición/época y si hace falta Port complementario.
+Los squads publican contra un **bus lógico** usando un SDK/Port que encapsula la región activa, el home del dominio, la época, el TTL de caché, los reintentos y la validación de esquemas. El enrutamiento se resuelve con **EventBridge Global Endpoints + Route 53 ARC** para el failover regional y/o un **Port cacheado** (`active_region`, `home`, `epoch/version`, TTL 5–30 s) para el contrato lógico, Canary y fencing; una PoC debe confirmar hasta dónde ARC cubre dominio/partición/época y si hace falta Port complementario. El sobre común del evento se detalla en la sección 4.3; la lógica de negocio no codifica regiones ni nombres de bus.
 
-El sobre común del evento incluye identidad estable (`event_id`), agregado (`payment_id`), versión del agregado, versión de esquema, región de origen, época y correlación. La lógica de negocio no codifica regiones ni nombres de bus.
+## 4.2 Resiliencia, consistencia e idempotencia
 
-### Consumo, idempotencia y orden
+### Outbox + CDC y garantías de entrega
 
-Hay un **consumidor activo/home por dominio** con single-writer por agregado y escritura condicional/fencing por época. La idempotencia se implementa en dos capas: deduplicación de recepción por `event_id` y deduplicación de efecto/última versión por `payment_id#version`. El orden es por agregado con versión/secuencia y buffer de huecos; no hay orden global. Si se usa SQS FIFO, el orden es regional y el paso a DLQ lo rompe. Global Tables se usa para réplica de lectura/estado, no como árbitro de ownership.
+El enrutamiento activo por sí solo cambia el destino de las publicaciones nuevas, no mueve eventos ya aceptados por la región que falla. Además, publicar directamente desde la aplicación al bus (`PutEvents` dentro de la lógica de negocio) abre una ventana de **doble escritura**: la transacción de negocio confirma el estado pero la publicación falla o queda en timeout y el evento se pierde; alternativamente, el evento se publica y la transacción hace rollback y aparece un evento «fantasma». También acopla la latencia y disponibilidad del bus al camino de escritura, y deja sin respaldo durable los reintentos y la auditoría.
 
-El consumidor standby de us-east-2 se mantiene templado, valida esquemas y retención, y **retiene sin descarte destructivo** hasta la promoción. Esta es una reinterpretación explícita de la letra «ack o descarta» de la opción fuente y requiere acuerdo del sponsor.
+En dominios críticos como Pagos, un **Transactional Outbox** resuelve ese problema: en la misma transacción del cambio de estado se inserta una fila (o ítem) Outbox con el evento ya serializado. Si la transacción confirma, el evento queda aceptado y será despachado; si falla, no queda ni estado ni evento. Un despachador lee el Outbox y publica contra el bus lógico/activo con reintentos, backoff y DLQ; marca la fila como publicada después del ACK del bus y la retiene el tiempo necesario para auditoría y replay. El enrutamiento y la publicación pueden fallar o reintentarse sin perder el evento aceptado.
 
-### Durabilidad de eventos aceptados y Outbox + CDC
+La implementación en AWS depende del **motor transaccional real de Pagos**, que hoy es un supuesto abierto. No se debe cambiar el motor de persistencia solo para tener Outbox; la regla es acoplarlo al almacén existente y validar el camino elegido en una PoC sobre un flujo crítico de Pagos:
 
-El enrutamiento activo por sí solo cambia el destino de las publicaciones nuevas, no mueve eventos ya aceptados por la región que falla. Para cumplir el requisito de no pérdida se incorpora como requisito de implementación la **durabilidad de eventos aceptados**: replicar los eventos aceptados del bus activo al pasivo, o usar Outbox/CDC replicado o Archive con forwarder, con lag observable, replay idempotente y reconciliación por `event_id`.
+- **Si Pagos persiste en DynamoDB:** la tabla Outbox (o ítems Outbox en la misma tabla, con prefijo/sort key propio) se escribe en la misma transacción que el estado con `TransactWriteItems`. DynamoDB Streams captura los cambios y un despachador —EventBridge Pipes o un worker/Lambda idempotente— los publica al bus lógico activo con reintentos, DLQ y marca de publicado; TTL/limpieza para filas ya publicadas. Hay que cuidar la retención de Streams (24 h; no es un Archive) y validar en PoC el comportamiento del target y del checkpoint de Pipes.
+- **Si Pagos persiste en RDS/Aurora:** la tabla Outbox vive en la misma base y en la misma transacción ACID que el estado del pago. La publicación se hace con un **relay** hacia EventBridge: polling transaccional por lotes (bloqueo/`SKIP LOCKED`, marca de publicado, reintentos y DLQ) o CDC con replicación lógica/Debezium/DMS hacia un stream/cola duradera (Kinesis, Kafka/MSK o SQS) y de ahí a EventBridge con Pipes o un despachador. EventBridge Pipes no se conecta directamente a RDS/Aurora: necesita ese stream/relay intermedio; la capacidad exacta y el costo se validan contra documentación oficial y PoC.
+- **Regla de selección:** usar el motor que Pagos ya tiene, reutilizar un Outbox/CDC existente si lo hubiera, medir latencia de escritura, lag de publicación, retención, reintentos, DLQ y esfuerzo operativo. Los eventos no críticos pueden permanecer en una lane de publicación directa con menor garantía hasta migrar.
 
-En dominios críticos como Pagos, un **Transactional Outbox** persiste el cambio de estado y el evento en la misma transacción; un mecanismo CDC (DynamoDB Streams o RDS/Aurora + EventBridge Pipes) publica con reintentos y DLQ. En Fase 1 se confirma tras durabilidad local/Outbox y ACK de bus, con replicación asíncrona de aceptados. El ACK de replicación generalizado/Nivel 2 y RPO≈0 en efecto/estado corresponden a Fase 2 (Híbrido).
+Las garantías que da el Outbox son: aceptación durable y atómica con el estado; entrega **at-least-once** al bus con reintentos y DLQ; publicación idempotente por `event_id`; trazabilidad y posibilidad de replay desde la fila Outbox o Archive; y desacople de la latencia del bus del request de negocio. No da «exactly-once» de transporte: los duplicados posibles se absorben en el consumidor con idempotencia de efecto y versión. En Fase 1 se confirma tras durabilidad local/Outbox y ACK de bus, con replicación asíncrona de los eventos aceptados y lag observable. El ACK de replicación generalizado/Nivel 2 y RPO≈0 en efecto/estado corresponden a Fase 2 (Híbrido).
 
-### Failover, Canary y observabilidad
+### Idempotencia, ordenamiento y Tablas Globales
 
-- **Failover:** runbook manual con detección, confirmación de caída o drenaje, incremento de época, conmutación de routing/Port, propagación del TTL, promoción del consumidor us-east-2, drenaje del backlog y reconciliación; failback planificado con nuevo epoch y reconciliación. Objetivo candidato: RTO ≤15 min con standby templado.
-- **Canary 90/10:** el 10% se asigna por cohorte/dominio/tenant/ruta de productor y publica cross-region hacia el endpoint activo en us-east-1; el home sigue en us-east-1. El Canary valida origen, publicación cross-region, replicación y dedupe, pero no la promoción del consumidor us-east-2: eso se valida con standby templado, probes y switchovers programados.
-- **Observabilidad y errores:** metadata de trazabilidad, lag de Outbox/replicación/estado, antigüedad de eventos aceptados no consumidos, lease/época, duplicados y DLQ; Archive 30 días, DLQ 14 días, replay idempotente, Schema Registry con retrocompatibilidad y Game Days de failover/failback.
+La idempotencia se implementa en **dos capas que resuelven problemas distintos**:
+
+1. **Deduplicar la recepción:** el consumidor registra el `event_id` recibido en una tabla/registro de inbox o dedupe y descarta el reintento antes de ejecutar lógica. La retención debe cubrir al menos la ventana de replay (30 días como candidato) y el TTL no debe dejar pasar duplicados tardíos.
+2. **Proteger el efecto de negocio:** dentro de la transacción que aplica el efecto se escribe condicionalmente el estado del pago solo si la versión entrante es mayor que la última aplicada (`last_applied_version`) y la época es la vigente. Un duplicado que llegue después de vencer el dedupe de recepción sigue siendo inocuo porque la escritura condicional lo rechaza. Los efectos externos (pasarela, ledger, notificación) llevan clave de idempotencia propia y se ejecutan con patrón Outbox/step, ya que la transacción local no puede cubrir al tercero.
+
+El **orden** es por agregado (`payment_id`), no global. El `sequence_number`/`aggregate_version` se asigna en la transacción que genera el evento y crece de forma monótona por pago. El consumidor compara contra la última versión aplicada: descarta versiones viejas, aplica la siguiente esperada y, si llega una versión futura con hueco, la guarda en un buffer de huecos o cuarentena con timeout; luego espera, pide replay o se reconcilia. El timestamp `occurred_at` es informativo y de auditoría, no criterio de orden, porque los relojes entre regiones pueden desfasarse. No hay orden global; si se usa SQS FIFO, el orden es regional y el paso a DLQ lo rompe, por lo que el replay debe reconstruir/reencolar respetando versión y clave. First-event / out-of-order se cubre con versiones y buffer, no con «llegó último, gana».
+
+**DynamoDB Global Tables** es replicación asíncrona: no es consenso, no ofrece transacciones ni unicidad condicional cross-region, no garantiza read-your-writes entre regiones y, si dos regiones escriben el mismo ítem, la resolución es last-writer-wins con riesgo de perder una actualización o pisar una versión. Por eso se usa para read-models, checkpoints, proyecciones o caché de estado con lag medido y reconciliación, **nunca** como árbitro de ownership, lease, secuencia o idempotencia de efecto. El efecto se protege con un único escritor por agregado (home único), época/fencing y escrituras condicionales; la réplica de estado se promueve con lag asumido y reproceso idempotente.
+
+**Write-partitioned / Active-Active por clave** (cada clave o partición tiene una región dueña de escritura y consumo) es una variante avanzada de Cell/Home que evita escribir dos veces la misma clave y reduce el split-brain por clave. No se evaluó como opción separada ni forma parte de la Fase 1: exige mapa de ownership por clave, lease/época por clave, rebalanceo y migración de rangos, manejo de hot keys, consumidores particionados y orden por clave (EventBridge no ordena ni particiona por clave de negocio de forma nativa), con un costo operativo que no se justifica para ~8 TPS sin un requisito confirmado. Queda declarada como Fase 3 (Cell/Home con ownership por clave); si el sponsor exige Active/Active real por clave, se abre una evaluación específica con PoC, no se extrapola el puntaje actual de D.
+
+### Split-brain, lag de replicación y RPO/RTO
+
+Antes de dar cifras hay que separar tres niveles de RPO, porque «RPO 0» significa cosas distintas y hoy no está consensuado con negocio:
+
+1. **Evento aceptado:** durabilidad del evento en Outbox, bus o log de destino.
+2. **Efecto de negocio:** efecto aplicado en el consumidor home.
+3. **Estado/read-model/checkpoint:** estado replicado y disponible en la región pasiva al promover.
+
+Las estimaciones siguientes son **candidatas, basadas en supuestos y para comparar enfoques**; no son SLA ni compromiso. El presupuesto de comparación del dossier es RPO ≤5 min y RTO ≤15 min, con lag candidato de replicación p95 ≤1 min y máximo ≤5 min a pico 3x (~24 TPS), a confirmar en taller con negocio y Game Days:
+
+| Opción | RPO estimado (con supuestos) | RTO estimado (con supuestos) |
+|---|---|---|
+| **A — Status quo endurecido** | No garantizado; depende del último backup/Archive y de copias cross-region. En la práctica puede ser de horas o más y no cumple el presupuesto de comparación. | Alto: redeploy/restauración manual y reconciliación; muy por encima de 15 min y no garantizado. |
+| **B — Dual Publish** | RPO 0 **condicional** para un evento con doble confirmación de bus; si una región falla o el proceso cae entre llamadas, la ventana depende de un registro durable de pendientes/reintentos (si no existe, hay hueco). No da RPO 0 de efecto/estado. | Minutos con standby caliente y promoción de consumidor; objetivo candidato ≤15 min si estado/fencing y runbook funcionan. |
+| **C — Active Routing (Fase 1)** | Acotado por el lag de replicación de eventos aceptados (p95 ≤1 min/máx ≤5 min candidato) más el lag de réplica de estado/checkpoint; sin mecanismo de durabilidad de aceptados, los eventos varados no tienen cota. No promete RPO 0 en efecto/estado. | Objetivo candidato ≤15 min con standby templado y failover manual; incluye detección, confirmación, propagación de TTL, promoción y drenaje. |
+| **D — Cell/Home** | Baseline acotado por el lag de replicación asíncrona (candidato ≤5 min en pico) más el lag de estado/replica; con ACK replicado por dominio se acerca a RPO≈0 para el evento en destino, no necesariamente para el efecto/estado. | Objetivo candidato ≤15 min con standby que retiene y capacidad de drenaje; incluye detección, decisión humana, TTL, promoción y drenaje del backlog. |
+| **E — Híbrido** | Nivel 1: lag de replicación (candidato ≤5 min). Nivel 2: casi cero para eventos críticos confirmados en el bus pasivo; el efecto/estado sigue sujeto a su propio lag de aplicación. | Objetivo candidato ≤15 min con failover manual asistido, sombra y switchovers probados; más planos que operar. |
+
+En las opciones con estado cacheado (fuente B = nuestro Active Routing; fuente C = nuestro Cell/Home), la ventana de conmutación se protege así: el Port tiene TTL corto (5–30 s) y el epoch es monótono y autoritativo; cada cambio de región/ownership incrementa el epoch; las escrituras de estado y efecto llevan epoch y el almacén rechaza épocas viejas con escritura condicional; si el lease/estado no está fresco, el sistema **falla cerrado** (fail-closed) en lugar de seguir con una suposición vieja; antes de promover se espera la propagación del TTL y se fencea la región anterior; el consumidor verifica home/epoch en cada lote. Ante una partición de red no se confía solo en el TTL: se requiere confirmación manual y autoridad del runbook para promover, y la región vieja no puede seguir aplicando efectos con epoch vencido. Los eventos aceptados que quedaron en la región anterior se recuperan desde Outbox/Archive/réplica y se reprocesan idempotentemente; los duplicados se absorben por `event_id` y versión. El failback se planifica con nuevo epoch, backlog drenado y reconciliación cerrada.
+
+**Detección, confirmación y declaración de failover.** El failover de Fase 1 es manual y necesita señales que no dependan de la región que se supone caída. La estrategia combina:
+
+- **Salud de plataforma:** alarmas de CloudWatch (métricas y alarmas compuestas en la región/cuenta pasiva o en una cuenta de operación separada), errores/throttling de `PutEvents`, salud de EventBridge Global Endpoints, Route 53 health checks, AWS Health y estado de routing controls/safety rules de ARC.
+- **Sondas sintéticas independientes:** publicación y consumo de punta a punta desde la región pasiva o una cuenta separada, incluyendo un evento de prueba que no toca el ledger.
+- **Señales de negocio y flujo:** antigüedad de eventos aceptados no aplicados, lag de Outbox/replicación, consumo detenido, tasa de error/latencia y crecimiento de DLQ.
+- **Control plane:** heartbeat/lease/epoch del Port, salud de la caché y frescura del contrato de routing.
+
+Las alarmas notifican al on-call y abren incidente; no ejecutan por sí solas un failover en Fase 1. El runbook exige confirmar si es caída total, degradación parcial o falso positivo (por ejemplo, con una segunda señal y una sonda independiente), declara el failover con responsable humano, incrementa el epoch, conmuta routing/Port, espera el TTL, promueve us-east-2, drena y reconcilia; registra cada paso para auditoría. Los umbrales numéricos de las alarmas, la ventana de confirmación y el presupuesto de **MTTD/MTTR** se fijan con SRE/negocio y se miden en Game Days: el RTO candidato de ≤15 min incluye detección, confirmación, propagación de TTL, promoción y drenaje, y si la detección consume demasiado presupuesto hay que ajustar señales o evaluar automatización con ARC/safety rules en una fase posterior. El failback exige salud sostenida, backlog drenado y reconciliación cerrada, también con revisión humana.
+
+## 4.3 Observabilidad, operación y performance (700k eventos/día)
+
+### Instrumentación y trazabilidad cross-region
+
+El sobre común del evento es el contrato mínimo para auditar y medir lag entre cuentas y regiones. Campos principales:
+
+| Campo | Uso |
+|---|---|
+| `event_id` | Identidad estable del evento entre reintentos y copias replicadas; clave de dedupe de recepción y reconciliación. |
+| `correlation_id` | Identificador end-to-end de la operación de negocio o del flujo que originó el evento; se propaga a logs, trazas y efectos para reconstruir el recorrido. |
+| `causation_id` | Evento o comando que causó este evento, cuando aplica para auditoría de cadenas. |
+| `payment_id` / `aggregate_key` | Agregado de negocio; particiona orden, idempotencia de efecto y ownership. |
+| `sequence_number` / `aggregate_version` | Secuencia monótona por `payment_id` asignada en la transacción; ordena y descarta eventos viejos o fuera de secuencia. |
+| `schema_version` | Versión del contrato validada contra Schema Registry en publicación y consumo. |
+| `source_region` / `origin_region` | Región que publica y región donde se originó el evento; permite rastrear el cruce cross-region y evitar bucles de replicación. |
+| `epoch` | Época de ownership/región activa; permite fencing y descarte de eventos/escrituras obsoletas. |
+| `occurred_at` | Timestamp del evento en el productor; informativo/auditoría, no se usa para ordenar por posibles desfasajes de reloj. |
+| `accepted_at` / `published_at` / `replicated_at` | Marcas de plataforma para medir aceptación, publicación, replica y consumo; pueden viajar como metadata de tracing o registrarse en el registro de trazabilidad. |
+| `replicated` / `replication_id` / `hop_limit` | Metadata de replicación: evita re-replicar bucles, identifica la copia y acota saltos. |
+| `producer` / `trace_id` | Identifica al emisor y permite correlacionar con trazas distribuidas/OpenTelemetry; sin PII en metadata. |
+
+Ejemplo abreviado de envelope (los nombres son los del contrato; el payload de negocio va separado y sin PII en metadata):
+
+```json
+{
+  "event_id": "evt_01J...",
+  "correlation_id": "pay_7f3c...",
+  "causation_id": "cmd_...",
+  "payment_id": "pay_12345",
+  "sequence_number": 7,
+  "schema_version": "PaymentUpdated.v2",
+  "source_region": "us-east-1",
+  "origin_region": "us-east-1",
+  "epoch": 12,
+  "occurred_at": "2026-12-16T18:00:00Z",
+  "accepted_at": "2026-12-16T18:00:00.120Z",
+  "published_at": "2026-12-16T18:00:00.450Z",
+  "replicated_at": null,
+  "replicated": false,
+  "replication_id": null,
+  "hop_limit": 3,
+  "producer": "payments-api",
+  "trace_id": "4bf92f3577b34da6"
+}
+```
+
+El SDK inyecta y valida los campos al publicar; Outbox/CDC preserva el evento; el replicador mantiene `event_id`, `correlation_id` y `origin_region` y agrega `replication_id`/`replicated`/`hop_limit`; los consumidores propagan `correlation_id`/`trace_id` a sus logs, métricas y efectos. La trazabilidad se audita consultando por `correlation_id`, `event_id` o `payment_id` en logs/métricas/Archive (con retención alineada a replay y compliance) y contrastando los contadores aceptados→publicados→replicados→aplicados.
+
+**Medición de replication lag:** se registra el instante de aceptación (Outbox/bus), publicación, llegada a la región pasiva y aplicación/consumo; el lag de replicación se calcula como `replicated_at − accepted_at` (y, separado, `published_at − accepted_at`), y el lag de consumo como `consumed_at − accepted_at`. Para no depender solo de relojes entre regiones, se complementa con watermarks/contadores monótonos por dominio y partición, y con reconciliación de conteos por `event_id` en ventanas de tiempo. Se reporta p50/p95/p99 y máximo por dirección (us-east-1→us-east-2 y viceversa), dominio y partición; se alerta sobre p95 ≤1 min y máximo ≤5 min candidatos a pico 3x, sobre antigüedad de aceptados no aplicados y sobre duplicados o conflictos. A ~8 TPS promedio el volumen permite instrumentar el 100% de la metadata de negocio y muestrear trazas de mayor costo sin comprometer el presupuesto de observabilidad; el costo de logs/métricas en dos cuentas se mide en FinOps.
+
+### Manejo de errores, DLQs, Archives, Replay, Game Days y gobernanza de contratos
+
+Los errores se clasifican por origen y permanencia. Los transitorios (throttling, timeout, fallo de red, cuota temporal) se reintentan con backoff exponencial y jitter, idempotencia y circuito abierto cuando la región activa no responde; los permanentes (esquema inválido, evento venenoso, dato de negocio inválido) no se reintentan indefinidamente: van a una DLQ/cuarentena con contexto para análisis. Un fallo de publicación de Outbox deja el evento en el Outbox; un fallo de consumo no debe bloquear el resto; un fallo de replicación va a DLQ de replicación con redrive.
+
+- **DLQs:** hay DLQ por consumidor/dominio (dueño el squad consumidor), por regla de publicación y por replicación (dueño Plataforma/SRE). Retención candidata de 14 días; alertas por profundidad, edad y tasa de ingreso; redrive/replay con runbook y aprobación para evitar reprocesar un evento venenoso sin corregir; el mensaje conserva `event_id`, `correlation_id`, error y contexto mínimo sin PII innecesaria.
+- **Archive y Replay:** Archive de EventBridge con retención candidata de 30 días, filtros por fuente/tipo y por bus; el replay se hace por ventana temporal, filtro o `event_id`, con rate limit, consumidores idempotentes, checkpoint y reconciliación de aceptados/aplicados; se aprueba y registra, y puede dirigirse a un bus de replay o al bus original según el caso. El Archive de la región que falla no sirve solo: la durabilidad de aceptados exige réplica/forwarder o copia en la región pasiva.
+- **Game Days:** pruebas periódicas (frecuencia candidata a acordar, por ejemplo mensual o trimestral según criticidad) con prechecks, aprobación, timebox, observadores, rollback y postmortem con acciones. Escenarios mínimos: failover y failback cronometrados, degradación parcial de una región, caché/Port vencido o caído, partición de red/split-brain, falso positivo de alarma, fallo del control plane/ARC, doble publicación/lluvia de duplicados, replay desde DLQ/Archive con verificación de idempotencia y problema de ruteo Canary. Se miden MTTD, tiempo de decisión, propagación de TTL, promoción, drenaje, RPO observado (eventos aceptados perdidos), duplicados, cierre de reconciliación y cumplimiento del RTO candidato ≤15 min; los resultados se registran y alimentan el runbook y las alarmas.
+- **Gobernanza de contratos:** EventBridge Schema Registry (JSON Schema) con un dueño por dominio productor, validación en publicación y consumo vía SDK, `schema_version` obligatorio y compatibilidad backward: solo cambios aditivos/opcionales en versiones menores; romper/eliminar/renombrar campos exige nueva versión mayor y ventana de migración/deprecación. Validación del esquema en CI y contract tests entre productor y consumidores; el registry debe estar disponible o cacheado en ambas regiones; la metadata no lleva PII y los datos sensibles se protegen con KMS/mínimo privilegio.
+
+### Canary 90/10
+
+El 10% se asigna por cohorte/dominio/tenant/ruta de productor y publica cross-region hacia el endpoint activo en us-east-1; el home sigue en us-east-1. El Canary valida origen, publicación cross-region, replicación, ruteo y deduplicación, pero **no** valida la promoción del consumidor us-east-2: eso se cubre con standby templado, sondas sintéticas y switchovers programados. En PoC se fijan el presupuesto de latencia p99 cross-region, tasa de error, lag y duplicados; si el Canary resulta permanente o por evento en vez de una ventana transitoria, cambia el costo fijo y se revisa la Fase 2.
+
+## 4.4 Estrategia de plataforma cross y liderazgo técnico
+
+### Abstracción y Developer Experience (DX)
+
+La plataforma entrega a los squads un paquete versionado, no solo documentación:
+
+- **SDK de publicación:** resuelve el bus lógico y la región activa usando el Port cacheado, construye y valida el envelope, valida el esquema contra Schema Registry, integra Outbox cuando el dominio es crítico, aplica reintentos/backoff/circuito abierto, inyecta `correlation_id`/metadata y expone métricas/logs de publicación.
+- **Runtime/middleware de consumo:** entrega helpers para dedupe de recepción, verificación de versión/secuencia y huecos, escritura condicional de efecto, manejo de DLQ, propagación de trazabilidad y pruebas de idempotencia; oculta la lectura del Port y el epoch al consumidor.
+- **IaC (Terraform/CDK):** módulos con valores seguros por defecto para buses, reglas cross-account/cross-region, colas, DLQ, Archive, KMS, IAM de mínimo privilegio, alarms y wiring de Port/SDK; un «golden path»/plantilla de servicio y ejemplos de eventos de prueba.
+- **Developer experience y soporte:** documentación de contratos y guía de adopción, CLI/arquetipo si aporta, test kit local con eventos de ejemplo e inyección de fallos, changelog y versionado semántico del SDK con compatibilidad, canal de soporte y office hours de Plataforma. El dueño del contrato es el dominio productor; Plataforma es dueño del SDK/Port/buses y del on-call de plataforma.
+- **Métricas de adopción:** tiempo desde el kickoff hasta el primer evento publicado/consumido en un squad, cantidad de squads migrados, tiempo de soporte por squad, incidencias de contrato y feedback de DX; el prototipo de SDK/plantillas y un dominio piloto validan que la abstracción realmente evita codificar topología. Los productores legados con `PutEvents` directo permanecen en una lane de menor garantía hasta migrar.
+
+### Plan de rollout y migración por fases
+
+El principio es que Pagos siga operando 100/0 en us-east-1 sin interrupción durante todo el rollout; la topología nueva se activa de forma aditiva y por cohortes/dominios con feature flags, contratos retrocompatibles y rollback por dominio. Cada etapa tiene criterios de entrada, validación y salida:
+
+1. **Fase 0 — Fundamentos y línea base (en paralelo con la operación):** relevar estado real de Pagos (región, motor de datos, publicadores, Outbox existente, picos, tamaño de evento, equipo); cerrar gate de Seguridad/PCI; acordar contratos/envelope y Schema Registry; construir idempotencia/versión por agregado, DLQ 14d/Archive 30d/Replay, observabilidad y Game Days locales; mejoras locales del status quo. *Salida:* contratos e idempotencia validados en un dominio piloto y supuestos críticos cerrados o declarados.
+2. **Fase 1 — SDK/Port en observación en us-east-1:** desplegar buses/reglas espejadas y el SDK/Port en modo observación, sin cambiar el 100/0 ni la publicación/efectos de Pagos; validar ruteo, contrato, esquemas, métricas y equivalencia en un dominio piloto. Los productores legados siguen por su lane. *Salida:* SDK/plantillas y contrato validados; rollback es desactivar el flag y volver al camino actual.
+3. **Fase 1b — Outbox/CDC en dominios críticos:** adoptar Outbox en el flujo crítico de Pagos con validación de equivalencia y sin doble efecto (modo observación/sombra de publicación o consumidor idempotente); medir latencia de escritura, lag, reintentos, DLQ y reconciliación; luego cortar por dominio la publicación directa al bus activo. *Salida:* métricas de Outbox/CDC dentro de umbrales y reconciliación sin diferencias; rollback conserva el Outbox y puede volver al publicador anterior con dedupe.
+4. **Fase 1c — Durabilidad de aceptados, standby templado y Canary 90/10:** activar replicación/forwarder de aceptados con lag observable, standby templado que retiene, Canary por cohorte/dominio/ruta y Game Days/switchovers. El failover manual se habilita solo cuando las PoCs de replicación, ARC/Port, standby, runbook y reconciliación cumplen criterios. *Salida:* lag, RTO, reconciliación y runbook dentro de objetivos; si no, se mantiene el tráfico en us-east-1.
+5. **Fases 2 y 3 condicionadas:** Fase 2 (Híbrido: ACK Nivel 1/2, réplica coordinada, sombra/read-model, probes, switchovers) si se exige RPO≈0 en críticos, Canary permanente o más robustez; Fase 3 (Cell/Home con ownership por clave, incluida la variante write-partitioned/Active-Active por clave) si se confirma requisito de procesamiento local en us-east-2, Active/Active real por clave, residencia o latencia local. Cada salto tiene gate humano, PoC, métrica de salida, costo de transición y rollback.
+
+La comunicación, capacitación y gestión del cambio las lidera Plataforma con los squads, SRE y Seguridad; ninguna fase cambia el camino de producción de Pagos sin validación previa y ventana de rollback.
 
 ## Roadmap evolutivo C → E → D
 
@@ -71,7 +196,7 @@ En dominios críticos como Pagos, un **Transactional Outbox** persiste el cambio
 | **Fase 0 — Fundamentos y línea base** | Contratos/Schema Registry, envelope común, idempotencia/versión por agregado, DLQ/Archive/Replay, observabilidad, Game Days; relevamiento de Pagos (estado actual, tamaño real, picos, precios, equipo) y gate de Seguridad | Contratos e idempotencia validados en un dominio piloto; insumos y gate de Seguridad cerrados | Base común para C, E y D; evita trabajo descartable |
 | **Fase 1 — Active Routing (C)** | SDK/Port con bus lógico, ARC/Port, Outbox+CDC en críticos, durabilidad de aceptados, standby templado retenedor, Canary 90/10, failover manual y Game Days | PoCs de replicación/ARC/standby/runbook aprobadas; si se exige RPO≈0 en críticos, sombra completa, ACK Nivel 2 generalizado o Canary permanente → evaluar Fase 2 | SDK/Port, envelope, Outbox, DLQ/Archive, métricas de lag/época |
 | **Fase 2 — Híbrido (E)** | Outbox durable con ACK graduado Nivel 1/2 (incluido ACK de replicación en críticos), réplica activo→pasivo sin bucles, DLQ de replicación, consumidor sombra con read-model, probes continuos y switchovers programados | Si se exige procesamiento local en us-east-2 o Active/Active real por clave → evaluar Fase 3; si no, E puede ser estado estable | Todo lo de Fase 1 más replicación/ACK y sombra |
-| **Fase 3 — Cell/Home (D) con ownership por clave** | Publicación local generalizada, ownership por dominio/clave en el Port, rebalanceo/fencing por clave, standby retenedor por celda, réplica de estado promovible y capacidad de absorción | Requisito confirmado de procesamiento local en us-east-2, Active/Active por clave, residencia o latencia local; PoCs de replicación/estado/fencing/rebalanceo/Game Days | Outbox/CDC, home/época, replicador, fencing y observabilidad de E |
+| **Fase 3 — Cell/Home (D) con ownership por clave** | Publicación local generalizada, ownership por dominio/clave en el Port, rebalanceo/fencing por clave, standby retenedor por celda, réplica de estado promovible y capacidad de absorción; incluye la variante write-partitioned/Active-Active por clave a evaluar con PoC | Requisito confirmado de procesamiento local en us-east-2, Active/Active por clave, residencia o latencia local; PoCs de replicación/estado/fencing/rebalanceo/Game Days | Outbox/CDC, home/época, replicador, fencing y observabilidad de E |
 
 **B (Dual Publish)** se descarta como camino estratégico: duplica publicación y consumo y choca con el modelo de un solo home/ownership por dominio. Cada fase requiere gate humano, criterios de aceptación de PoCs, métricas de salida y rollback; no avanza automáticamente.
 
@@ -107,7 +232,7 @@ flowchart LR
 flowchart LR
   subgraph sys["Sistema: Plataforma de Mensajería Multi-Región para Pagos (Active Routing evolutivo)"]
     n_sdk_port["SDK, Port Lógico e IaC de Plataforma<br/>[SDK/middleware + Terraform/CDK]<br/>Encapsula bus lógico, active_region/home, epoch/TTL, reintentos, idempotencia y validación de esquemas; oculta la topología a los squads."]
-    n_outbox_cdc["Outbox + CDC (dominios críticos)<br/>[DynamoDB Streams / RDS Aurora + EventBridge Pipes]<br/>Persiste estado y evento en la misma transacción y publica en el bus local/activo con reintentos y DLQ; base de durabilidad de aceptados."]
+    n_outbox_cdc["Outbox + CDC (dominios críticos)<br/>[DynamoDB Streams / RDS Aurora + relay CDC]<br/>Persiste estado y evento en la misma transacción y publica en el bus local/activo con reintentos y DLQ; base de durabilidad de aceptados."]
     n_routing_control["Control de Región Activa (Global Endpoints + ARC + Port)<br/>[EventBridge Global Endpoints + Route 53 ARC / Port]<br/>Resuelve active_region, home por dominio, epoch y TTL 5-30 s; conmuta el routing regional con safety rules y runbook."]
     n_event_bus_us_east_1["Bus EventBridge us-east-1<br/>[Amazon EventBridge]<br/>Bus de la región activa en Normal (outbound/inbound por cuenta, reglas cross-account, Archive y DLQ)."]
     n_event_bus_us_east_2["Bus EventBridge us-east-2<br/>[Amazon EventBridge]<br/>Bus pasivo/standby; recibe eventos replicados y se activa al conmutar la región activa."]
@@ -259,15 +384,13 @@ No hay techo de costo formal ni precios oficiales validados; la comparación es 
 - **Cell/Home:** publicación local y ownership explícito son atractivos, pero para ~8 TPS implican mucha complejidad operativa, transferencia/retención y migración riesgosa del camino de escritura de Pagos. Queda como objetivo norte condicionado (Fase 3).
 - **Híbrido:** cierra los huecos de C y D y casi empata en la matriz; exige tres planos y un replicador propio probable. Es la Fase 2 natural si cambian los requisitos.
 
-## Adopción y migración
-
-El principio es que Pagos siga publicando y consumiendo en us-east-1 durante todas las fases; la topología nueva se activa de forma aditiva. La migración es por cohortes/dominios con feature flags, contratos retrocompatibles, modo observación del SDK/Port y rollback por dominio. Los productores legados con `PutEvents` directo conviven en una lane de menor garantía hasta migrar. La secuencia propuesta es: fundamentos y contratos → SDK/Port en observación en us-east-1 → Outbox/CDC en dominios críticos y durabilidad de aceptados → Canary 90/10 → Game Days y failover manual → Fase 2/3 solo si los disparadores se confirman.
-
 ## Gaps declarados y cómo cerrarlos
 
 | Tema a validar | Supuesto actual | Cómo se valida | Señal para revisar la decisión |
 |---|---|---|---|
-| Estado actual de Pagos | Región única, `PutEvents` directo sin Outbox | Relevamiento de arquitectura, motor de datos y publicadores | Si ya existe Outbox/CDC, baja el costo de C/D/E |
+| Estado actual de Pagos | Región única, `PutEvents` directo sin Outbox; motor de datos no relevado | Relevamiento de arquitectura, motor de datos y publicadores | Si ya existe Outbox/CDC, baja el costo de C/D/E |
+| Motor de datos y Outbox/CDC | Outbox debe vivir en el almacén transaccional real; DynamoDB Streams o RDS/Aurora + relay a validar | Relevamiento + PoC en flujo crítico midiendo latencia de escritura, lag, DLQ y operación | Si el mecanismo no es financiable u operable, revisar alcance, público de críticos o pasar a Híbrido |
+| Detección y presupuesto de failover | Failover manual con señales de salud; sin umbrales ni MTTD confirmados | Taller SRE/negocio + Game Days con alarmas compuestas, sondas sintéticas, ARC/AWS Health y cronometraje por paso | Si detección/confirmación no cabe en RTO ≤15 min, ajustar señales o evaluar automatización con ARC/safety rules |
 | Tamaño de evento | Techo 64 KB sin medición real; rango 1–256 KB | Telemetría p50/p95/máx de 30–90 días | Si el promedio es alto, transferencia/retención pueden dominar |
 | Precios y costo | Sin precios oficiales ni techo financiero | Cotización AWS/FinOps y modelo relativo con tamaño real | Si el costo supera el umbral, revisar alcance u opción |
 | Capacidades de ARC/Global Endpoints | ARC resuelve failover regional; Port puede requerirse para partición/home/época | PoC en cuentas separadas midiendo ruteo 90/10, partición y latencia | Si ARC no cubre partición/epoch, confirmar que hace falta Port y su costo |
@@ -275,6 +398,7 @@ El principio es que Pagos siga publicando y consumiendo en us-east-1 durante tod
 | Capacidad del equipo | Equipo de plataforma puede operar control plane, standby y Game Days | Inventario de squads, on-call y capacidad; prototipo de SDK/plantillas | Si el equipo es chico, Fase 0/A reforzado en lugar de C Fase 1 |
 | Seguridad/PCI/PII | Ausencia de requisitos no verificada; KMS/mínimo privilegio | Gate de Seguridad: IAM cross-account, KMS, auditoría, retención, alcance PCI | Sin gate aprobado no se replica producción a us-east-2 |
 | RPO 0 por nivel | Supuesto de comparación RPO ≤5 min/RTO ≤15 min; lag p95 ≤1 min/máx ≤5 min | Taller con negocio y definición por nivel (bus/efecto/estado), medición end-to-end y reconciliación | Si exige RPO 0 en efecto/estado o RTO de segundos, revisar a Híbrido/Dual Publish |
+| Write-partitioned / Active-Active por clave | Declarado como variante de Fase 3 (Cell/Home), no evaluado como opción separada | Requisito confirmado del sponsor + PoC de ownership por clave, rebalanceo, fencing y consumidores particionados | Si se exige, abrir evaluación específica de D/write-partitioned con hoja, PoC y posible sensibilidad; C Fase 1 no lo cubre |
 
 ## Preguntas abiertas para el sponsor / conversación
 
@@ -282,9 +406,11 @@ El principio es que Pagos siga publicando y consumiendo en us-east-1 durante tod
 - ¿El Canary 90/10 es ventana transitoria, estado permanente o split por evento; se exige consumo local en us-east-2?
 - ¿Se acepta la reinterpretación del standby como retención sin descarte destructivo?
 - ¿Qué mecanismo de durabilidad de aceptados se financiará y con qué SLO de lag?
-- ¿Cuál es el estado actual de Pagos, tamaño real de evento, picos y presupuesto?
+- ¿Cuál es el estado actual de Pagos, su motor de datos (DynamoDB o RDS/Aurora), tamaño real de evento, picos y presupuesto; ya existe Outbox/CDC?
+- ¿Qué señales, umbrales, responsables y presupuesto de MTTD/confirmación se acuerdan para el failover manual dentro del RTO candidato de 15 min?
 - ¿Hay requisitos PCI/PII/KMS/residencia y quién firma el gate de Seguridad?
 - ¿Qué capacidad de plataforma/on-call hay para operar el control plane y los Game Days?
+- ¿Se requiere Active/Active real por clave (write-partitioned) o procesamiento local en us-east-2, o alcanza con home único y failover?
 - ¿Cuándo se activa Fase 2 (Híbrido) y Fase 3 (Cell/Home por clave) según los disparadores?
 
 ## Para la conversación de 1h
@@ -294,6 +420,20 @@ El principio es que Pagos siga publicando y consumiendo en us-east-1 durante tod
 **Concesiones que conviene hacer temprano:** la frontera C/E es fina y si C3 se corrige a 2 por A34, E pasa a liderar 3,55 vs 3,45; el Canary no prueba la promoción del consumidor us-east-2; sin precios, tamaño real ni headcount no se puede afirmar que C sea más barata u operable que E; el status quo endurecido no es el estado actual.
 
 **Preguntas para devolver al entrevistador:** ¿qué RPO/RTO y apetito de riesgo tiene Pagos?, ¿qué significa 90/10 y qué debe demostrar el Canary?, ¿cuál es la capacidad real del equipo de plataforma?, ¿qué evidencia de AWS/ARC y de replicación se acepta antes de invertir?
+
+## Cobertura de las Preguntas Guía del intake (4.1–4.4)
+
+| Pregunta puntual del intake | Dónde se responde en este documento |
+|---|---|
+| 4.1 Evaluación de opciones y trade-offs | «Qué evaluamos y qué decidimos», «Alternativas y por qué no se eligen» y matriz de sensibilidades del dossier. |
+| 4.1 Decisión arquitectónica y estrategia evolutiva | «Qué evaluamos y qué decidimos», «Roadmap evolutivo C → E → D» y «Costos y qué falta por validar». |
+| 4.2 Outbox + CDC y garantías de entrega | «Outbox + CDC y garantías de entrega» (incluye selección DynamoDB/RDS y PoC). |
+| 4.2 Idempotencia, ordenamiento y Tablas Globales | «Idempotencia, ordenamiento y Tablas Globales» (incluye write-partitioned). |
+| 4.2 Split-brain, lag de replicación y RPO/RTO | «Split-brain, lag de replicación y RPO/RTO», «Detección, confirmación y declaración de failover» y «Canary 90/10». |
+| 4.3 Instrumentación y trazabilidad cross-region | «Instrumentación y trazabilidad cross-region» (envelope, propagación y medición de lag). |
+| 4.3 Manejo de errores, DLQs y Game Days | «Manejo de errores, DLQs, Archives, Replay, Game Days y gobernanza de contratos». |
+| 4.4 Abstracción y Developer Experience (DX) | «Abstracción y Developer Experience (DX)». |
+| 4.4 Plan de rollout y migración por fases | «Plan de rollout y migración por fases» y «Roadmap evolutivo C → E → D». |
 
 ## Anexo mínimo de trazabilidad
 
