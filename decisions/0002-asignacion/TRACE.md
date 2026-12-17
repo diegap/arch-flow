@@ -24,6 +24,12 @@ Estado: **done** · Fase: **done**
 | 2026-12-16T18:38:02Z | event | express | ai | Modelo C4 pagos-multiregion creado en models/pagos-multiregion/c4.json y diagramas Mermaid .md/.mmd generados en diagrams/pagos-multiregion/; ADR enlaza RFC y C4 con systems [pagos-multiregion]. |
 | 2026-12-16T18:40:24Z | event | express | ai | Embebidos los cinco bloques Mermaid directamente en la seccion Diagramas de 06-rfc.md para renderizado inline en GitHub/IDE, manteniendo enlaces a las versiones individuales .md/.mmd. |
 | 2026-12-16T18:46:19Z | gate | gate:artifacts_done | diego.perez | RFC-0002 en draft con diagramas Mermaid embebidos y C4 sincronizado; pendientes A51 y PoCs declarados |
+| 2026-12-16T18:54:10Z | event | express | ai | Simulación de defensa 0002: 10 preguntas del tribunal, respuestas del autor, evaluación (1 sólida, 9 parciales), brechas transversales, mejoras concretas y riesgos en 07-defense.md (local, sin commit ni push). |
+| 2026-12-16T19:05:22Z | event | express | ai | Correcciones posteriores a la defensa: estado ADR accepted/coherente; RFC con referencia R21-R22 corregida, lag unificado p95<=1/max<=5 dentro de A6 y ACK Nivel 2 movido a Fase 2 E; matriz con rubrica 4, C3 evidence con A34/A49/A39 y sensibilidades simetricas (A6 estricto B C1=4, A49 falso C C3=4, haircut simetrico); A13 reformulada; 07-defense.md actualizado en local. |
+| 2026-12-16T20:54:02Z | event | express | ai | Creado RFC presentacional autocontenido rfc-multi-region-async-payments.md: TL;DR, contexto, decision evolutiva C-E-D, arquitectura en prosa, diagramas Mermaid embebidos, costos, alternativas, gaps/PoCs, guia de conversacion y anexo de trazabilidad; queda local sin commit ni push. |
+| 2026-12-17T01:34:32Z | event | express | ai | Creado process brief presentacional process-brief-multi-region-async-payments.md: fases del flujo, reglas, gates humanos, transparencia de IA, limites y donde verificar el proceso; listo para email y commit en la rama. |
+| 2026-12-17T01:34:32Z | event | express | ai | Reescrito 07-defense.md en formato conversacional: TL;DR primero, propuesta y preguntas dificiles en prosa con menos referencias a IDs, gaps/PoCs, guia para entrevista de 1h y anexo minimo de trazabilidad; queda local sin commit. |
+| 2026-12-17T01:34:36Z | event | express | ai | Paquete de presentacion listo para publicar en arch/0002-asignacion: RFC presentacional autocontenido, process brief, TRACE regenerado y trail actualizado; 07-defense.md se mantiene local sin versionar. |
 
 ## Criterios y matriz de tradeoffs
 
@@ -42,16 +48,16 @@ Puntajes ponderados (suma peso × puntaje; mayor es mejor): C = 3.60 · E = 3.55
 
 - **C3 sube de 0.15 a 0.30; C1 y C2 bajan de 0.25 a 0.15; C4 0.15, C5 0.15, C6 0.10.** → C mantiene el liderazgo con 3.55; E 3.25; D 3.00; B 2.85; A 2.30. La ventaja de C sobre E se amplía cuando pesa más costo/simplicidad.
 - **Pesos iguales (1/6 para C1-C6).** → C lidera con 3.67; E 3.50; D 3.17; B 3.00; A 2.17.
-- **A6 se vuelve estricto: RPO=0 obligatorio para eventos aceptados; C no puede sostenerlo sin replicación síncrona (C1 baja de 3 a 2).** → E pasa a liderar con 3.55; C 3.35; D 3.20; B 2.95; A 2.15. El requisito de RPO 0 invierte el liderazgo hacia el híbrido.
+- **A6 se vuelve estricto: RPO=0 obligatorio para eventos aceptados; C no puede sostenerlo sin replicación síncrona (C1 3→2) y B sube C1 3→4 por doble publicación/registro dual.** → E pasa a liderar con 3.55; C 3.35; D 3.20; B 3.20; A 2.15. El requisito de RPO 0 invierte el liderazgo hacia el híbrido.
 - **A6 se relaja (RPO/RTO de horas tolerados): A mejora C1 de 1 a 2.** → C sigue liderando con 3.60; E 3.55; D 3.20; B 2.95; A 2.40. La brecha C-E no cambia.
 - **A19-A21 verdaderos: E6/E7 se relajan y A mejora C1=3, C2=4, C3=4, C6=3.** → C sigue liderando con 3.60; E 3.55; D 3.20; A 3.15; B 2.95. Aun relajando requisitos, los pesos confirmados no hacen ganar al status quo.
 - **A2 falso: Canary permanente o por evento; C y D/E pierden costo/simplicidad y algunos puntos de C1/C6.** → E pasa a liderar con 3.30; C 3.20; D y B 2.95; A 2.15. La naturaleza del Canary cambia el ganador.
 - **A25/A31 falsos: fencing por epoch o fail-closed no son confiables; B, D y E bajan C1 y C2 en 1.** → C lidera con 3.60; E 2.55; D 2.45; B 2.45; A 2.15. La confianza en fencing/lease es condición de viabilidad de las alternativas con doble actividad.
 - **A40 falso: tamaño medio real cercano a 64 KB; C3 baja 1 punto en B, C, D y E.** → C 3.45; E 3.40; D 3.05; B 2.80; A 2.15. El liderazgo de C queda al filo y el costo de transferencia cobra peso.
-- **A49 falso: existe replicación cross-region nativa/gestionada utilizable; C3 de D y E sube de 2 a 3.** → E pasa a liderar con 3.70; C 3.60; D 3.35; B 2.95; A 2.15.
+- **A49 falso: existe replicación cross-region nativa/gestionada utilizable; C3 sube de 2 a 3 en D y E y de 3 a 4 en C (A34 también se beneficia).** → C sigue liderando con 3.75; E 3.70; D 3.35; B 2.95; A 2.15. El margen sigue siendo estrecho.
 - **A11 falso: Pagos ya tiene Outbox/CDC; D mejora migración (C6 de 3 a 4).** → C 3.60; E 3.55; D 3.30; B 2.95; A 2.15. D mejora pero no alcanza a C/E.
 - **A17 recortado: la plataforma no tiene capacidad para sostener tres planos; C6 baja 1 en D y E.** → C 3.60; E 3.45; D 3.10; B 2.95; A 2.15. La restricción de capacidad consolida a C como primera opción.
-- **Haircut por supuestos abiertos no validados: C1 y C2 bajan 1 en B, D y E (las opciones con más supuestos críticos propios abiertos).** → C 3.60; E 3.05; D 2.70; B 2.45; A 2.15. Si se descuenta la evidencia no verificada, C se despega como opción más defendible.
+- **Haircut simétrico por supuestos abiertos no validados: C1 y C2 bajan 1 en B, C, D y E.** → C 3.10; E 3.05; D 2.70; B 2.45; A 2.15. Si se descuenta la evidencia no verificada en todas las alternativas, C queda apenas arriba de E.
 - **Si se reconoce mayor DX/plataforma en D y E (C4 de 3 a 4) por SDK/Port y plantillas.** → E 3.70; C 3.60; D 3.35; B 2.95; A 2.15. La valoración de DX invierte el liderazgo hacia E.
 
 ## Evidencia y supuestos
@@ -89,4 +95,7 @@ Puntajes ponderados (suma peso × puntaje; mayor es mejor): C = 3.60 · E = 3.55
 - `04-challenge/round-1.md`
 - `05-adr.md`
 - `06-rfc.md`
+- `07-defense.md`
+- `process-brief-multi-region-async-payments.md`
+- `rfc-multi-region-async-payments.md`
 - `trail.jsonl`
